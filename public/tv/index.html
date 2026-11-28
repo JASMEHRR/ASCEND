@@ -83,10 +83,16 @@ svg.f { width: 20px; height: 20px; fill: currentColor; }
 .wother { margin-top: 10px; background: none; border: 0; color: #67e8f9; font: 600 14px system-ui, sans-serif; padding: 6px 0; }
 #wForm input, #wForm button, .card > input { margin-top: 8px; }
 #wForm.hide { display: none; }
+.tvpick { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px; }
+.tvpick button { flex: none; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+  color: #fff; font: 600 14px system-ui, sans-serif; }
+.tvpick button.on { background: #fff; color: #0b0d12; border-color: #fff; }
+.tvpick.hide { display: none; }
 </style>
 </head>
 <body>
 <header><b>GLASS HOME</b><span class="dot" id="status"><i></i><span id="statusText">Connecting…</span></span></header>
+<div class="tvpick hide" id="tvPick" aria-label="Which TV"></div>
 
 <div id="signin" class="card hide">
   <label>SIGN IN</label>
@@ -210,26 +216,69 @@ svg.f { width: 20px; height: 20px; fill: currentColor; }
   var cfg = {"apiKey": "AIzaSyCD72xKQAPXBJl3uO783CL-sbRCScK77fE", "authDomain": "ascend-57d4e.firebaseapp.com", "projectId": "ascend-57d4e", "storageBucket": "ascend-57d4e.firebasestorage.app", "messagingSenderId": "632580482199", "appId": "1:632580482199:web:3f071f1be50afcfb1db5d2", "firestoreDatabaseId": ""};
   firebase.initializeApp(cfg);
   var auth = firebase.auth(), db = cfg.firestoreDatabaseId ? firebase.app().firestore(cfg.firestoreDatabaseId) : firebase.firestore();
-  var uid = '', state = null, unsub = null;
+  var uid = '', state = null, unsub = null, unsubOld = null;
+  // Several TVs per account (tv-routes.ts): each is users/{uid}/tvs/{tvId} with its commands under it.
+  // A TV still on the old single-TV link shows up as 'main' (users/{uid}/tvState/main, tvCmds).
+  var tvs = {}, oldTv = null, cur = '';
+  try { cur = localStorage.getItem('gh.tv') || ''; } catch (e) { cur = ''; }
 
   function cmd(data) {
     if (!uid) return;
     if (navigator.vibrate) navigator.vibrate(12);
     data.at = firebase.firestore.FieldValue.serverTimestamp();
-    db.collection('users').doc(uid).collection('tvCmds').add(data).catch(function () { toast('Could not reach Ascend'); });
+    var me = db.collection('users').doc(uid);
+    var box = cur && cur !== 'main' && tvs[cur] ? me.collection('tvs').doc(cur).collection('cmds') : me.collection('tvCmds');
+    box.add(data).catch(function () { toast('Could not reach Ascend'); });
+  }
+
+  function seenOf(t) { return t && t.seen && t.seen.toMillis ? t.seen.toMillis() : 0; }
+  function allTvs() {
+    var list = Object.keys(tvs).map(function (id) { return { id: id, data: tvs[id] }; });
+    if (oldTv) list.push({ id: 'main', data: oldTv });
+    return list.sort(function (a, b) { return String(a.data.label || '').localeCompare(String(b.data.label || '')); });
+  }
+  function pickTv() {
+    var list = allTvs();
+    if (!list.length) { state = null; return; }
+    if (!list.some(function (x) { return x.id === cur; })) {
+      // nothing chosen yet: the one heard from most recently
+      cur = list.slice().sort(function (a, b) { return seenOf(b.data) - seenOf(a.data); })[0].id;
+    }
+    var prev = state;
+    state = list.filter(function (x) { return x.id === cur; })[0].data;
+    var sv = seenOf(state);
+    if (sv && lastSeen && sv !== lastSeen && prev && prev.__id === cur) heardAt = Date.now(); // a fresh check-in arrived just now
+    if (prev && prev.__id !== cur) heardAt = 0;
+    lastSeen = sv;
+    state.__id = cur;
+    var bar = $('tvPick');
+    bar.classList.toggle('hide', list.length < 2);
+    bar.textContent = '';
+    list.forEach(function (x) {
+      var b = document.createElement('button');
+      b.textContent = x.data.label && x.data.label !== 'Glass Home' ? x.data.label : (x.id === 'main' ? 'TV' : 'TV ' + x.id.slice(0, 4));
+      b.className = x.id === cur ? 'on' : '';
+      b.onclick = function () { cur = x.id; try { localStorage.setItem('gh.tv', cur); } catch (e) { /* only a convenience */ } pickTv(); render(); };
+      bar.appendChild(b);
+    });
   }
 
   auth.onAuthStateChanged(function (u) {
     if (unsub) { unsub(); unsub = null; }
+    if (unsubOld) { unsubOld(); unsubOld = null; }
     if (!u) { uid = ''; show('signin'); $('statusText').textContent = 'Signed out'; return; }
     uid = u.uid;
-    unsub = db.collection('users').doc(uid).collection('tvState').doc('main').onSnapshot(function (s) {
-      state = s.exists ? s.data() : null;
-      var sv = state && state.seen && state.seen.toMillis ? state.seen.toMillis() : 0;
-      if (sv && lastSeen && sv !== lastSeen) heardAt = Date.now(); // a fresh check-in arrived just now
-      if (sv) lastSeen = sv;
-      render();
-    }, function () { toast('Could not read the TV state'); });
+    var me = db.collection('users').doc(uid);
+    unsub = me.collection('tvs').onSnapshot(function (snap) {
+      tvs = {};
+      snap.forEach(function (d) { tvs[d.id] = d.data(); });
+      pickTv(); render();
+    }, function () { toast('Could not read the TVs'); });
+    unsubOld = me.collection('tvState').doc('main').onSnapshot(function (s) {
+      // the old single-TV link counts only while that TV still checks in there (last 10 minutes)
+      oldTv = s.exists && Date.now() - seenOf(s.data()) < 10 * 60000 ? s.data() : null;
+      pickTv(); render();
+    }, function () { /* no old TV */ });
   });
 
   $('signinBtn').onclick = function () {

@@ -25,6 +25,19 @@ service cloud.firestore {
     match /users/{userId}/tvState/{docId} {
       allow read, write: if isOwnerOrTv(userId);
     }
+    // Several TVs per account: each TV's state is users/{uid}/tvs/{tvId} and its commands are under
+    // it. A TV's token carries its tvId and reaches only its own; the owner (no tv claim) sees all.
+    function ownerOrThisTv(userId, tvId) {
+      return request.auth != null && request.auth.uid == userId
+        && (request.auth.token.get('tv', false) != true || request.auth.token.get('tvId', '') == tvId);
+    }
+    match /users/{userId}/tvs/{tvId} {
+      allow read, write: if ownerOrThisTv(userId, tvId);
+    }
+    match /users/{userId}/tvs/{tvId}/cmds/{cmdId} {
+      allow read, delete: if ownerOrThisTv(userId, tvId);
+      allow create: if ownerOrThisTv(userId, tvId) && request.resource.data.size() <= 8;
+    }
 
     match /users/{userId} {
       allow read, write: if isOwner(userId);

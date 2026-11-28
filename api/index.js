@@ -835,11 +835,19 @@ ttsRouter.post("/", async (req, res) => {
 // tv-routes.ts
 var tvRouter = Router4();
 var KEY_SHA256 = (process.env.TV_JARVIS_KEY_SHA256 || "b0c3a8d8b4800adb65b0f68de540b8f27f7d46cc2c3c96c30b295b53fd11bffd").trim().toLowerCase();
-function keyOk(key) {
-  if (typeof key !== "string" || key.length < 32 || key.length > 200) return false;
+function keyShape(key) {
+  return typeof key === "string" && key.length >= 32 && key.length <= 200;
+}
+function isOriginalKey(key) {
   const given = createHash("sha256").update(key).digest();
   const want = Buffer.from(KEY_SHA256, "hex");
   return want.length === given.length && timingSafeEqual(given, want);
+}
+async function keyOk(key) {
+  if (!keyShape(key)) return false;
+  if (isOriginalKey(key)) return true;
+  const db2 = await getAdminDb();
+  return !!db2 && (await db2.doc(`tvPairs/${keyHash(key)}`).get()).exists;
 }
 var TV_TOOLS = [
   { name: "openApp", module: "tv", description: "Open an app on the TV", parameters: { app: "an app name from context.apps" } },
@@ -852,7 +860,7 @@ var TV_TOOLS = [
 var TV_NOTE = `You are speaking through Glass Home, the launcher on the user's Fire TV. Your reply is shown on the TV and spoken aloud, so keep "reply" to one to three short sentences with no markdown, lists or tables. Use the tv tools to act on the TV; for "play/watch X" prefer searchStremio. context.apps lists the installed apps.`;
 tvRouter.post("/jarvis", async (req, res) => {
   const { key, messages, context } = req.body ?? {};
-  if (!keyOk(key)) {
+  if (!await keyOk(key)) {
     res.status(401).json({ error: "TV key not accepted." });
     return;
   }
@@ -881,7 +889,7 @@ tvRouter.post("/jarvis", async (req, res) => {
 var TV_VOICE = process.env.TV_JARVIS_VOICE || "onwK4e9ZLuTAKqWW03F9";
 tvRouter.post("/speak", async (req, res) => {
   const { key, text } = req.body ?? {};
-  if (!keyOk(key)) {
+  if (!await keyOk(key)) {
     res.status(401).json({ error: "TV key not accepted." });
     return;
   }
@@ -907,6 +915,9 @@ tvRouter.post("/speak", async (req, res) => {
 function keyHash(key) {
   return createHash("sha256").update(key).digest("hex");
 }
+function tvIdOf(key) {
+  return keyHash(key).slice(0, 20);
+}
 async function adminAuth() {
   if (!await getAdminDb()) return null;
   const authPkg = "firebase-admin/auth";
@@ -915,7 +926,7 @@ async function adminAuth() {
 }
 tvRouter.post("/pair-code", async (req, res) => {
   const { key } = req.body ?? {};
-  if (!keyOk(key)) {
+  if (!keyShape(key)) {
     res.status(401).json({ error: "TV key not accepted." });
     return;
   }
@@ -971,7 +982,7 @@ tvRouter.post("/pair", async (req, res) => {
 });
 tvRouter.post("/session", async (req, res) => {
   const { key } = req.body ?? {};
-  if (!keyOk(key)) {
+  if (!keyShape(key)) {
     res.status(401).json({ error: "TV key not accepted." });
     return;
   }
@@ -987,7 +998,8 @@ tvRouter.post("/session", async (req, res) => {
     return;
   }
   const uid = String(pair.uid);
-  res.json({ paired: true, uid, token: await auth.createCustomToken(uid, { tv: true }) });
+  const tvId = tvIdOf(key);
+  res.json({ paired: true, uid, tvId, token: await auth.createCustomToken(uid, { tv: true, tvId }) });
 });
 
 // transcribe-routes.ts
@@ -3217,7 +3229,8 @@ function nextWork(job, host) {
   if (last.notes.trim() === notes) {
     return { kind: "hold", reason: "These notes were already answered by the last version. Write new notes to get another version." };
   }
-  return { kind: "revise", version: done.length + 1, notes };
+  const withStory = !!job.nextStory && typeof job.nextStory === "object" && !Array.isArray(job.nextStory);
+  return { kind: "revise", version: done.length + 1, notes, withStory };
 }
 function claimLockPath(uid, jobId, version, attempt = 0) {
   return `users/${uid}/jobs/${jobId}/claims/v${version}-a${attempt}`;
@@ -3395,12 +3408,14 @@ bridgeRouter.post("/result", async (req, res) => {
   }
   const capped = v.n >= MAX_VERSIONS;
   await h.ref.update({
+    // nextStory was used for this version: clear it so a later redo cannot render it twice.
     status: "awaiting_review",
     stage: null,
     versions: [...prior, v],
     version: v.n,
     finishedAt: now(),
     updatedAt: now(),
+    nextStory: null,
     error: "",
     summary: `Version ${v.n} is in the ClipForge Outbox (${v.folder}).` + (capped ? ` That is the last version this job can make (${MAX_VERSIONS} max).` : "")
   });
@@ -3493,7 +3508,7 @@ bridgeRouter.post("/test-job", async (req, res) => {
   res.json({ ok: true, id: ref.id });
 });
 bridgeRouter.post("/test-review", async (req, res) => {
-  const { id, status, notes } = req.body ?? {};
+  const { id, status, notes, nextStory } = req.body ?? {};
   if (!safeId(id) || status !== "redo" && status !== "approved") {
     res.status(400).json({ error: "id and status ('redo' or 'approved') are required." });
     return;
@@ -3511,8 +3526,36 @@ bridgeRouter.post("/test-review", async (req, res) => {
     res.status(409).json({ error: "The job is not awaiting review or failed." });
     return;
   }
-  await ref.update({ status, notes: typeof notes === "string" ? notes.slice(0, 5e3) : "", updatedAt: now() });
+  await ref.update({
+    status,
+    notes: typeof notes === "string" ? notes.slice(0, 5e3) : "",
+    updatedAt: now(),
+    nextStory: status === "redo" && nextStory && typeof nextStory === "object" ? nextStory : null
+  });
   res.json({ ok: true });
+});
+bridgeRouter.post("/test-delete", async (req, res) => {
+  const { id } = req.body ?? {};
+  if (!safeId(id)) {
+    res.status(400).json({ error: "id is required." });
+    return;
+  }
+  const d = await db(res);
+  if (!d) return;
+  const ref = d.doc(`${JOBS}/${id}`);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    res.status(404).json({ error: "No such job." });
+    return;
+  }
+  if ((snap.data() ?? {}).requestedBy !== "bridge-test") {
+    res.status(403).json({ error: "Only test jobs can be deleted this way." });
+    return;
+  }
+  const claims = await d.collection(`${JOBS}/${id}/claims`).get();
+  for (const c of claims.docs) await d.doc(`${JOBS}/${id}/claims/${c.id}`).delete();
+  await ref.delete();
+  res.json({ ok: true, claimsDeleted: claims.docs.length });
 });
 bridgeRouter.get("/job/:id", async (req, res) => {
   if (!safeId(req.params.id)) {
