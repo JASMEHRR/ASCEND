@@ -5,20 +5,22 @@
 - Live-site proofs with JasMehr's account: v9 proofs 1 to 7, v8 proofs 1 to 5, v7 proofs 1 and 4.
 - Test docs cleaned up: no `zz-*` docs left in users/{uid}/reels.
 
+**Status: finished (4 Dec 2026).**
+
 ## Stages
 1. Build Swipe Review and ship it. **done** c99e7db (build, tests, rules untouched)
-2. Dev-only preview page (sample data, no sign-in) to verify Swipe Review interactions locally. **done** (all local checks pass: order, points before video, 3-sentence verdict, 3 claims, one iframe, arrows, A, Esc, Remove confirm, Full review, bucket order, tag end card, phone swipes, vertical scroll ignored)
-3. Live-site proofs with his account (v9 1 to 6, v8 1 to 5, v7 1 and 4). **doing**
-4. Cleanup: delete `zz-bs-test` and any `zz-*` plants. **done** (zz-bs-test deleted, 12 other test ids confirmed absent)
+2. Dev-only preview page (sample data, no sign-in) to verify Swipe Review locally. **done** 8ac99c5
+3. Live-site proofs with his account. **done** (one bug found and fixed: d9b3c6a, reels opened from the Re-evaluation list when the switch excluded them)
+   - v9 1 to 6 pass on the live site; 7 (build, rules untouched) passed at stage 1.
+   - v8 1 to 5 pass.
+   - v7 1 passes in the phone layout (Chrome window would not resize to desktop width); v7 4 passes.
+4. Cleanup. **done** (zz-bs-test, zz-swipe-1..3, zz-reeval-plant deleted; other test ids confirmed absent)
 
 ## Now
-Stage 3 running: Chrome reconnected on 4 Dec; test reels zz-swipe-1..3 and zz-reeval-plant are planted (delete them at the end). When it is available: re-plant 3 test reels (tag zz-swipe, future sharedAt) and a reevalRequested plant, run v9 1 to 6, v8 1 to 5, v7 1 and 4 on the live site, then delete every zz-* doc.
+Nothing in progress.
 
 ## Blocked (needs JasMehr)
-- A browser signed in to https://ascend-delta-sage.vercel.app that Claude can drive. Either:
-  - Claude in Chrome: open Chrome, click the Claude extension icon, sign in (install: https://chromewebstore.google.com/detail/fcoeoabgfenejglbffodgkkbkcdhcgfn), or
-  - the Claude app's built-in browser pane: sign in to Ascend there once.
-  Waits on it: stage 3.
+Nothing.
 
 ## How to run and test
 - `npm run lint` (tsc), `npm test`, `npx vite build`.
