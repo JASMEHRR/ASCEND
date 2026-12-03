@@ -1,4 +1,6 @@
-# Ascend updates for Muse (27 and 28 Nov 2026)
+# Ascend updates for Muse (27 Nov to 4 Dec 2026)
+
+Newest changes are in section 10 at the end.
 
 Muse, this is everything that changed in Ascend in the last three days and what you need to do. Firestore project `ascend-57d4e`, all data under `users/dBZTvCHfyiPHFLjHxv2ckf37iOr2`. Live app: https://ascend-delta-sage.vercel.app
 
@@ -114,3 +116,22 @@ What you do with one:
 - Never pay for, subscribe to or sign up for anything, and never share his details, without asking him first. Prefer free options.
 - If it needs his laptop, use the laptop bridge job flow (`jobs/*`).
 - When done: tell him what you did and what is left for him, write the result into that reel's `nextAction` (merge write), and close the inbox doc as you do for other tasks (`status: "processed"`).
+
+## 10. NEW since 28 Nov (changes up to 4 Dec 2026)
+
+Muse, these are the Reels Library changes since your last brief, and what each one needs from you. Firestore project `ascend-57d4e`, everything under `users/dBZTvCHfyiPHFLjHxv2ckf37iOr2`.
+
+### What you need to do
+1. **Close every Implement task when you finish it.** Reels JasMehr sends with the Implement button now leave all his lists and sit in an **Implemented** tab, split into "Waiting for Muse" and "Done". A reel moves to Done only when its `coach-inbox` doc (`kind: "implement-reel"`, `reelId`) has `status: "processed"` (or `"done"`). If you never close it, it stays "Waiting for Muse" forever.
+2. **Put the most important things first.** The new Swipe Review mode shows, per reel: `oneLine` as the headline, `score`, the BS badge, `forYou` in full, only the **first three sentences** of `verdict`, and only the **first three** `claims`. So write the verdict's key point in its opening sentences, and order `claims` most important first. Keep starting `forYou` with your YES / NO / SKIP call.
+3. **Mark `paid` and `isBS` accurately.** Inside every category and Claude section, reels are now split into three groups: **Not BS**, **Paid** (any link with `paid: true`), then **BS** (`isBS: true`). A wrong flag puts a reel in the wrong group.
+4. **Respect his manual sorting.** An opened reel now has "Sort into" buttons, so JasMehr moves reels in and out of the nine Claude sections (`reelCats/purpose-*`) and his own categories himself. As before: only `arrayUnion` reels that are in no section yet, and never re-add a reel he took out of a section.
+
+### For your context only
+- **Swipe Review**: a full-screen, one-reel-at-a-time triage mode (swipe or arrow keys; Keep, Archive, Remove, Full review). It reads nothing new from Firestore and writes only `archived` or a delete, exactly like the decision screen. From the home view on "All" it goes through every reel, Claude & Coding included.
+- **Claude lane** is now a grid of section tiles (nine sections plus "Unsorted, waiting for Muse"); tap a tile to open that section.
+- **Home grid**: your nine buckets and his own categories (like Anime, Claude) now sit together as clean tiles.
+- **Fixed**: a reel opened from the "Re-evaluation requested" list now opens whatever lane the switch is on.
+- **Test docs**: every `zz-*` test reel used to prove these features has been deleted. If you saw `zz-bs-test` or `zz-reeval-plant` in your re-eval queue, ignore them; they are gone.
+
+Reply to JasMehr with: how many Implement tasks you have open, how many you have closed, and how many reels still sit in "Unsorted, waiting for Muse".
