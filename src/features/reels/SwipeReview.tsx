@@ -160,7 +160,10 @@ export function SwipeReview({
                   <VideoBox key={reel.id} igUrl={reel.igUrl} mediaOnly className="h-full rounded-none border-0" />
                 </div>
               </div>
-              <p className="line-clamp-2 shrink-0 px-4 pb-4 pt-3 text-[16px] font-semibold leading-snug text-white">{headlineOf(reel)}</p>
+              {/* Padding on the wrapper: on the clamped line itself it would show the hidden third line. */}
+              <div className="shrink-0 px-4 pb-4 pt-3">
+                <p className="line-clamp-2 text-[16px] font-semibold leading-snug text-white">{headlineOf(reel)}</p>
+              </div>
             </div>
 
             <div className="flex items-center justify-center gap-3 pt-3">
