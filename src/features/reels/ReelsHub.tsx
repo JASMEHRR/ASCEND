@@ -307,7 +307,9 @@ export function ReelsView({
   // Looked up by id on every render, so a live update keeps the same reel
   // open; one archived or restored out of the current view closes.
   const selected = selectedId
-    ? ((inArchive ? archivedList : view === 'implemented' ? implementedList : all).find((r) => r.id === selectedId) ?? null)
+    ? // Archived, Implemented and Re-evaluation lists reach beyond the switch's scope, so look there first.
+      ((inArchive ? archivedList : view === 'implemented' ? implementedList : view === 'reeval' ? reevalList : all).find((r) => r.id === selectedId) ??
+      null)
     : null;
   const counts = useMemo(() => countTabs(all), [all]);
   const divs = useMemo(() => divisions(all), [all]);
