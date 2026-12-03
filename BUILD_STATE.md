@@ -9,10 +9,10 @@
 1. Build Swipe Review and ship it. **done** c99e7db (build, tests, rules untouched)
 2. Dev-only preview page (sample data, no sign-in) to verify Swipe Review interactions locally. **done** (all local checks pass: order, points before video, 3-sentence verdict, 3 claims, one iframe, arrows, A, Esc, Remove confirm, Full review, bucket order, tag end card, phone swipes, vertical scroll ignored)
 3. Live-site proofs with his account (v9 1 to 6, v8 1 to 5, v7 1 and 4). **todo, blocked** (needs a signed-in browser)
-4. Cleanup: delete `zz-bs-test` and any `zz-*` plants. **todo** (zz-bs-test is the v7 proof-4 fixture; re-plant is trivial)
+4. Cleanup: delete `zz-bs-test` and any `zz-*` plants. **done** (zz-bs-test deleted, 12 other test ids confirmed absent)
 
 ## Now
-Stage 4 (cleanup) next; stage 3 waits on a signed-in browser. When it is available: re-plant 3 test reels (tag zz-swipe, future sharedAt) and a reevalRequested plant, run v9 1 to 6, v8 1 to 5, v7 1 and 4 on the live site, then delete every zz-* doc.
+Only stage 3 is left, and it waits on a signed-in browser (Chrome extension still not connected on 4 Dec). When it is available: re-plant 3 test reels (tag zz-swipe, future sharedAt) and a reevalRequested plant, run v9 1 to 6, v8 1 to 5, v7 1 and 4 on the live site, then delete every zz-* doc.
 
 ## Blocked (needs JasMehr)
 - A browser signed in to https://ascend-delta-sage.vercel.app that Claude can drive. Either:
