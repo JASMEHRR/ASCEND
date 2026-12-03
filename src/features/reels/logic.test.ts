@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  firstSentences,
   implementTask,
   verdictGroups,
   CLAUDE_PURPOSES,
@@ -213,5 +214,11 @@ assert.ok(task.includes('Ascend reel id: reel-7'));
 assert.ok(task.includes('VPS (PAID): $5/mo'));
 assert.ok(task.includes('without asking him first'));
 assert.ok(!/[–—]/.test(task));
+
+// Verdict preview: first sentences only.
+assert.equal(firstSentences('One. Two! Three? Four. Five.', 3), 'One. Two! Three?');
+assert.equal(firstSentences('Only one sentence here', 3), 'Only one sentence here');
+assert.equal(firstSentences('Costs $8.79/mo. Renews at $14.99. Paid ad. Skip.', 2), 'Costs $8.79/mo. Renews at $14.99.');
+assert.equal(firstSentences('', 3), '');
 
 console.log('reels logic: all passed');

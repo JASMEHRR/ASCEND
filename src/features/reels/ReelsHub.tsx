@@ -30,6 +30,7 @@ import {
   ExternalLink,
   Film,
   Flag,
+  Layers,
   Zap,
   RotateCcw,
   Link2,
@@ -62,6 +63,7 @@ import {
   subscribeReels,
 } from './reelsClient';
 import { CategorySheet, ManageCategories, SIDE_LABEL, SideBadge, SideSwitch } from './ReelCategories';
+import { SwipeReview } from './SwipeReview';
 import {
   TABS,
   countTabs,
@@ -348,6 +350,15 @@ export function ReelsView({
   // A reel in two Claude sections is listed twice but stepped through once.
   const flat = useMemo(() => [...new Map(groups.flatMap((g) => g.reels).map((r) => [r.id, r])).values()], [groups]);
   const index = selected ? flat.findIndex((r) => r.id === selected.id) : -1;
+
+  // Swipe Review: the queue is the ids of a list at the moment it opens; each
+  // render maps them to the live reels, so archived or deleted ones drop out.
+  const [swipeIds, setSwipeIds] = useState<string[] | null>(null);
+  const swipeQueue = useMemo(() => {
+    if (!swipeIds) return [];
+    const byId = new Map((items ?? []).map((r) => [r.id, r]));
+    return swipeIds.map((id) => byId.get(id)).filter((r): r is Reel => !!r && (inArchive || !r.archived));
+  }, [swipeIds, items, inArchive]);
   const step = (by: -1 | 1) => {
     const next = index >= 0 ? flat[index + by] : undefined;
     if (next) setSelectedId(next.id);
@@ -504,7 +515,7 @@ export function ReelsView({
 
   // Desktop keys while a reel is open: ← → move, Backspace/Delete remove (asks), A archive, Esc back.
   useEffect(() => {
-    if (!selected || confirmDelete || sheetFor || showManage) return;
+    if (!selected || confirmDelete || sheetFor || showManage || swipeIds) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -588,6 +599,15 @@ export function ReelsView({
         </div>
 
         <SideSwitch value={side} onChange={setSide} counts={sideCounts} />
+
+        {items && items.length > 0 && (view !== 'home' || querying ? flat.length > 0 : all.length > 0) && (
+          <button
+            onClick={() => setSwipeIds((view === 'home' && !querying ? sortReels(all, 'newest') : flat).map((r) => r.id))}
+            className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-brand-400/40 bg-brand-500/15 px-4 py-2 text-[13px] font-bold text-brand-300 hover:bg-brand-500/25"
+          >
+            <Layers size={15} /> {view === 'home' && !querying ? 'Swipe review' : `Swipe these ${flat.length}`}
+          </button>
+        )}
 
         {(view !== 'home' || querying) && !inArchive && flat.length > 0 && catApi && (
           <label className="relative w-fit">
@@ -833,6 +853,19 @@ export function ReelsView({
         />
       )}
 
+      {swipeIds && (
+        <SwipeReview
+          reels={swipeQueue}
+          paused={!!confirmDelete}
+          onClose={() => setSwipeIds(null)}
+          onArchive={(r) => (r.archived ? restore(r) : archive(r))}
+          onRemove={(r) => setConfirmDelete(r)}
+          onOpenFull={(r) => {
+            setSwipeIds(null);
+            openReel(r);
+          }}
+        />
+      )}
       {sheetFor && catApi && (items ?? []).some((r) => r.id === sheetFor) && (
         <CategorySheet
           reelTitle={(items ?? []).find((r) => r.id === sheetFor)?.title ?? ''}
@@ -1051,7 +1084,7 @@ function TagChip({ tag, on, onClick, count }: { tag: string; on: boolean; onClic
   );
 }
 
-function ScoreBadge({ score, size = 'sm' }: { score: number | null; size?: 'sm' | 'lg' }) {
+export function ScoreBadge({ score, size = 'sm' }: { score: number | null; size?: 'sm' | 'lg' }) {
   return (
     <span
       aria-label={score === null ? 'Not rated' : `Score ${score} out of 10`}
@@ -1091,7 +1124,7 @@ function ReevalBadge({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function BsBadge() {
+export function BsBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/15 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-red-300">
       <Flag size={11} /> BS
@@ -1452,7 +1485,7 @@ const EMBED_TIMEOUT_MS = 12000;
  * Instagram reel/post, or a frame that never loads, shows a clean
  * "can't play here" box instead of a grey iframe.
  */
-function VideoBox({ igUrl, className }: { igUrl: string; className: string }) {
+export function VideoBox({ igUrl, className }: { igUrl: string; className: string }) {
   const src = embedUrl(igUrl);
   const ig = safeLink(igUrl);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');

@@ -447,3 +447,10 @@ export function implementTask(r: Reel): string {
   ];
   return lines.filter((l, i) => l !== '' || i === 7).join('\n');
 }
+
+/** The first `n` sentences of a text (whole text when shorter), for short previews. */
+export function firstSentences(text: string, n = 3): string {
+  // Split only where . ! ? is followed by a space, so "$8.79" stays whole.
+  const parts = text.trim().split(/(?<=[.!?])\s+/);
+  return parts.length > n ? parts.slice(0, n).join(' ') : text.trim();
+}
