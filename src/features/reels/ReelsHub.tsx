@@ -604,7 +604,10 @@ export function ReelsView({
 
         {items && items.length > 0 && (view !== 'home' || querying ? flat.length > 0 : all.length > 0) && (
           <button
-            onClick={() => setSwipeIds((view === 'home' && !querying ? sortReels(all, 'newest') : flat).map((r) => r.id))}
+            onClick={() =>
+              // From home on All: every reel, Claude & Coding included (the All tiles leave those to the Claude lane).
+              setSwipeIds((view === 'home' && !querying ? sortReels(side === 'all' ? live : all, 'newest') : flat).map((r) => r.id))
+            }
             className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-brand-400/40 bg-brand-500/15 px-4 py-2 text-[13px] font-bold text-brand-300 hover:bg-brand-500/25"
           >
             <Layers size={15} /> {view === 'home' && !querying ? 'Swipe review' : `Swipe these ${flat.length}`}
