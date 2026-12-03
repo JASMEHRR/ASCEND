@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  quickCall,
   firstSentences,
   implementTask,
   verdictGroups,
@@ -220,5 +221,16 @@ assert.equal(firstSentences('One. Two! Three? Four. Five.', 3), 'One. Two! Three
 assert.equal(firstSentences('Only one sentence here', 3), 'Only one sentence here');
 assert.equal(firstSentences('Costs $8.79/mo. Renews at $14.99. Paid ad. Skip.', 2), 'Costs $8.79/mo. Renews at $14.99.');
 assert.equal(firstSentences('', 3), '');
+
+// Swipe Review's one-word call.
+const qc = (o: Record<string, unknown>) => quickCall(normalizeReel('q', o));
+assert.equal(qc({ score: 9, isBS: true }), 'crap');
+assert.equal(qc({ score: 9, forYou: 'NO, not for you.' }), 'crap');
+assert.equal(qc({ score: 9, forYou: 'SKIP: already have it.' }), 'crap');
+assert.equal(qc({ score: 8, forYou: 'YES: do it.' }), 'asap');
+assert.equal(qc({ score: 6 }), 'worth');
+assert.equal(qc({ score: 3 }), 'crap');
+assert.equal(qc({ forYou: 'Yes, worth a try.' }), 'worth');
+assert.equal(qc({}), 'unrated');
 
 console.log('reels logic: all passed');

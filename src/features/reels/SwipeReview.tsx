@@ -1,33 +1,32 @@
 /**
- * Swipe Review: one reel at a time, full screen, for fast triage from the
- * phone. Main points first (headline, score, BS, FOR YOU, a short verdict,
- * up to three claims), then the reel playing in-page, then Keep / Archive /
- * Remove / Open full review.
+ * Swipe Review, Tinder style: one reel per card, the reel itself filling the
+ * card, and just two things on it: a big call on the front (DO ASAP / WORTH IT
+ * / CRAP, from quickCall) and the one-line headline. Everything else stays in
+ * Full review.
  *
- * Swipe left = next, right = previous (touch); → / ← on a keyboard, plus
- * A archive, Delete remove (asks first), Esc exit. Moving between cards writes
- * nothing; Archive and Remove use the page's own write paths. Works only off
- * the reels the page already holds: no reads of its own. Only the current
- * card's Instagram embed is ever mounted.
+ * Swipe left = next, right = previous; the card flies off. Keys: → / ←,
+ * A archive, Delete remove (asks first), Esc exit. Moving between cards
+ * writes nothing; Archive and Remove use the page's own write paths. Works
+ * only off the reels the page already holds, and only the current card's
+ * Instagram embed is ever mounted.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Check, ChevronLeft, ChevronRight, Maximize2, Trash2, X } from 'lucide-react';
-import { firstSentences, headlineOf } from './logic';
-import type { ClaimStatus, Reel } from './types';
-import { BsBadge, ScoreBadge, VideoBox } from './ReelsHub';
+import { Archive, ChevronLeft, ChevronRight, Maximize2, Trash2, X } from 'lucide-react';
+import { headlineOf, quickCall, type QuickCall } from './logic';
+import type { Reel } from './types';
+import { VideoBox } from './ReelsHub';
 
-/** How far a horizontal drag must go to change cards. */
+/** How far a sideways drag must go to change cards. */
 const SWIPE_PX = 50;
+const FLY_MS = 200;
 
-const CLAIM_DOT: Record<ClaimStatus, string> = {
-  confirmed: 'bg-emerald-400',
-  disputed: 'bg-red-400',
-  unverified: 'bg-white/35',
+const CALL: Record<QuickCall, { label: string; className: string }> = {
+  asap: { label: '🔥 Do ASAP', className: 'bg-emerald-500 text-white' },
+  worth: { label: '👍 Worth it', className: 'bg-amber-400 text-black' },
+  crap: { label: '💩 Crap', className: 'bg-red-500 text-white' },
+  unrated: { label: 'Not rated yet', className: 'bg-white/85 text-black' },
 };
-
-const formatShared = (iso: string | null): string =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
 
 export function SwipeReview({
   reels,
@@ -49,14 +48,8 @@ export function SwipeReview({
   const [index, setIndex] = useState(0);
   const at = Math.min(index, reels.length); // reels.length = the end card
   const reel = reels[at] ?? null;
-  const bodyRef = useRef<HTMLDivElement>(null);
 
   const go = (by: -1 | 1) => setIndex((i) => Math.max(0, Math.min(Math.min(i, reels.length) + by, reels.length)));
-
-  // Each card starts at the top of its points panel.
-  useEffect(() => {
-    bodyRef.current?.scrollTo({ top: 0 });
-  }, [reel?.id]);
 
   // Keys: same mapping as touch (← previous, → next), plus A / Delete / Esc.
   useEffect(() => {
@@ -77,14 +70,15 @@ export function SwipeReview({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Touch swipe. The card is touch-action: pan-y, so the browser keeps vertical
-  // scrolling of the points panel to itself; a drag only counts as a swipe once
-  // it is clearly sideways (|dx| > 1.3 x |dy| after 10px). A browser-started
-  // scroll fires pointercancel, which drops the gesture.
+  // Touch swipe on the card (the video itself keeps its own touches, so swipe
+  // on the tag or the line under it). Only clearly sideways drags count
+  // (|dx| > 1.3 x |dy| after 10px); past SWIPE_PX the card flies off and the
+  // next (or previous) one comes in.
   const [dx, setDx] = useState(0);
+  const [fly, setFly] = useState<-1 | 1 | null>(null);
   const drag = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
   const onDown = (e: ReactPointerEvent) => {
-    if (paused || e.pointerType === 'mouse') return;
+    if (paused || fly || e.pointerType === 'mouse') return;
     drag.current = { x: e.clientX, y: e.clientY, horizontal: false };
   };
   const onMove = (e: ReactPointerEvent) => {
@@ -95,7 +89,7 @@ export function SwipeReview({
     if (!d.horizontal) {
       if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
       if (Math.abs(mx) <= Math.abs(my) * 1.3) {
-        drag.current = null; // vertical: leave it to the scroll
+        drag.current = null;
         return;
       }
       d.horizontal = true;
@@ -106,9 +100,16 @@ export function SwipeReview({
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.horizontal) {
-      if (dx <= -SWIPE_PX) go(1);
-      else if (dx >= SWIPE_PX) go(-1);
+    if (d?.horizontal && Math.abs(dx) >= SWIPE_PX) {
+      const dir = dx < 0 ? -1 : 1;
+      if (dir === 1 && at === 0) return setDx(0); // nothing before the first card
+      setFly(dir);
+      window.setTimeout(() => {
+        go(dir === -1 ? 1 : -1); // swipe left = next, right = previous
+        setFly(null);
+        setDx(0);
+      }, FLY_MS);
+      return;
     }
     setDx(0);
   };
@@ -117,101 +118,68 @@ export function SwipeReview({
     setDx(0);
   };
 
-  const btn = 'flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border py-2.5 text-[12px] font-bold';
+  const transform = fly ? `translateX(${fly * 130}%) rotate(${fly * 14}deg)` : dx ? `translateX(${dx}px) rotate(${dx / 22}deg)` : undefined;
+  const call = reel ? CALL[quickCall(reel)] : null;
+  const iconBtn = 'flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:opacity-30';
 
   return createPortal(
     // z-[55]: above the phone nav bar (z-50), below the undo bar (z-60) and the delete confirm (z-70).
-    <div role="dialog" aria-modal="true" aria-label="Swipe review" className="fixed inset-0 z-[55] flex flex-col bg-app">
-      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {/* Header */}
+    <div role="dialog" aria-modal="true" aria-label="Swipe review" className="fixed inset-0 z-[55] flex flex-col bg-black">
+      <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="flex items-center gap-2 pb-2">
-          <span className="font-mono text-[13px] font-bold text-white" aria-live="polite">
+          <span className="font-mono text-[13px] font-bold text-white/70" aria-live="polite">
             {reel ? `${at + 1} / ${reels.length}` : `${reels.length} / ${reels.length}`}
           </span>
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-white/50">
-            {reel?.bucket ?? ''}
-            {reel?.subcat ? ` › ${reel.subcat}` : ''}
-          </span>
-          <button onClick={() => go(-1)} disabled={at === 0} aria-label="Previous reel" className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 text-white/70 hover:text-white disabled:opacity-30 sm:flex">
-            <ChevronLeft size={16} />
-          </button>
-          <button onClick={() => go(1)} disabled={!reel} aria-label="Next reel" className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 text-white/70 hover:text-white disabled:opacity-30 sm:flex">
-            <ChevronRight size={16} />
-          </button>
-          <button onClick={onClose} aria-label="Close swipe review" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 text-white/70 hover:bg-white/10 hover:text-white">
-            <X size={17} />
+          <span className="flex-1" />
+          <button onClick={onClose} aria-label="Close swipe review" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+            <X size={18} />
           </button>
         </div>
 
-        {reel ? (
+        {reel && call ? (
           <>
-            {/* The card: points first, then the reel. Swipe sideways anywhere outside the video. */}
+            {/* The card: the reel, the call on its front, one line under it. */}
             <div
-              ref={bodyRef}
               onPointerDown={onDown}
               onPointerMove={onMove}
               onPointerUp={onUp}
               onPointerCancel={onCancel}
-              style={{ touchAction: 'pan-y', transform: dx ? `translateX(${dx}px)` : undefined }}
-              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-white/[0.03] custom-scrollbar ${dx ? '' : 'transition-transform duration-200'}`}
+              style={{ touchAction: 'pan-y', transform, transition: fly ? `transform ${FLY_MS}ms ease-in` : dx ? 'none' : 'transform 200ms' }}
+              className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-white/[0.04]"
             >
-              <section aria-label="Main points" className="flex flex-col gap-3 p-4">
-                <p className="text-[19px] font-black uppercase leading-[1.18] tracking-[0.03em] text-white sm:text-[22px]">{headlineOf(reel)}</p>
-                <div className="flex items-center gap-2">
-                  <ScoreBadge score={reel.score} size="lg" />
-                  <span className="text-[12.5px] font-semibold text-white/45">{reel.score === null ? 'Not rated yet' : `${reel.score} / 10`}</span>
-                  {reel.isBS && <BsBadge />}
+              <span
+                className={`pointer-events-none absolute left-3 top-3 z-10 rounded-full px-4 py-2 text-[17px] font-black uppercase tracking-wide shadow-lg ${call.className}`}
+              >
+                {call.label}
+              </span>
+              {/* A 4:5 window, the shape of Instagram's video in its embed, so its header
+                  and footer are clipped and only the video shows. Keyed by reel: moving on
+                  unmounts the old embed before the next one mounts. */}
+              <div className="flex min-h-0 flex-1 items-center justify-center">
+                <div className="aspect-[4/5] max-h-full w-full max-w-[360px]">
+                  <VideoBox key={reel.id} igUrl={reel.igUrl} mediaOnly className="h-full rounded-none border-0" />
                 </div>
-                {reel.forYou && (
-                  <div>
-                    <p className="text-[11.5px] font-black uppercase tracking-[0.14em] text-brand-300">For you</p>
-                    <p className="mt-0.5 text-[15px] leading-relaxed text-white/90">{reel.forYou}</p>
-                  </div>
-                )}
-                {reel.verdict && (
-                  <div>
-                    <p className="text-[11.5px] font-black uppercase tracking-[0.14em] text-white/45">Verdict</p>
-                    <p className="mt-0.5 text-[14px] leading-relaxed text-white/75">{firstSentences(reel.verdict, 3)}</p>
-                  </div>
-                )}
-                {reel.claims.length > 0 && (
-                  <ul className="flex flex-col gap-1.5">
-                    {reel.claims.slice(0, 3).map((c, i) => (
-                      <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-white/75">
-                        <span title={c.status} aria-label={c.status} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${CLAIM_DOT[c.status]}`} />
-                        <span>
-                          {c.claim} <span className="text-[11.5px] font-bold uppercase tracking-wide text-white/40">{c.status}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-[12.5px] text-white/45">
-                  {[reel.author, formatShared(reel.sharedAt)].filter(Boolean).join(' · ')}
-                </p>
-              </section>
-              <div className="px-4 pb-4">
-                {/* Keyed by reel: moving on unmounts the old embed before the next one mounts. */}
-                <VideoBox key={reel.id} igUrl={reel.igUrl} className="h-[min(640px,70dvh)]" />
               </div>
+              <p className="line-clamp-2 px-4 py-3.5 text-[16px] font-semibold leading-snug text-white">{headlineOf(reel)}</p>
             </div>
 
-            {/* Actions: always visible, at the thumb. */}
-            <div className="grid grid-cols-4 gap-2 pt-2.5">
-              <button onClick={() => go(1)} className={`${btn} border-white/12 bg-white/[0.05] text-white/85 hover:text-white`}>
-                <Check size={17} /> Keep
+            <div className="flex items-center justify-center gap-3 pt-3">
+              <button onClick={() => go(-1)} disabled={at === 0} aria-label="Previous reel" className={`${iconBtn} border-white/15 text-white/70 hover:text-white`}>
+                <ChevronLeft size={20} />
               </button>
-              <button onClick={() => onArchive(reel)} className={`${btn} border-white/12 bg-white/[0.05] text-white/85 hover:text-white`}>
-                <Archive size={17} /> Archive
+              <button onClick={() => onArchive(reel)} aria-label="Archive" title="Archive (A)" className={`${iconBtn} border-white/15 text-white/80 hover:text-white`}>
+                <Archive size={19} />
               </button>
-              <button onClick={() => onRemove(reel)} className={`${btn} border-red-400/45 bg-red-500/20 text-red-100 hover:bg-red-500/30`}>
-                <Trash2 size={17} /> Remove
+              <button onClick={() => onRemove(reel)} aria-label="Remove" title="Remove (Delete)" className={`${iconBtn} h-14 w-14 border-red-400/50 bg-red-500/20 text-red-200 hover:bg-red-500/35`}>
+                <Trash2 size={21} />
               </button>
-              <button onClick={() => onOpenFull(reel)} className={`${btn} border-brand-400/40 bg-brand-500/15 text-brand-300 hover:bg-brand-500/25`}>
-                <Maximize2 size={17} /> Full review
+              <button onClick={() => onOpenFull(reel)} aria-label="Full review" title="Full review" className={`${iconBtn} border-brand-400/45 text-brand-300 hover:bg-brand-500/15`}>
+                <Maximize2 size={18} />
+              </button>
+              <button onClick={() => go(1)} aria-label="Next reel" className={`${iconBtn} border-white/15 text-white/70 hover:text-white`}>
+                <ChevronRight size={20} />
               </button>
             </div>
-            <p className="hidden pt-2 text-center text-[12px] text-white/35 sm:block">← → move · A archive · Del remove · Esc exit</p>
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">

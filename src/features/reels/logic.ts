@@ -454,3 +454,21 @@ export function firstSentences(text: string, n = 3): string {
   const parts = text.trim().split(/(?<=[.!?])\s+/);
   return parts.length > n ? parts.slice(0, n).join(' ') : text.trim();
 }
+
+export type QuickCall = 'asap' | 'worth' | 'crap' | 'unrated';
+
+/**
+ * The one-word call Swipe Review shows: BS, a NO / SKIP from Muse's FOR YOU,
+ * or a score under 5 is crap; 8 or more is do-ASAP; the rest is worth it.
+ * Unscored reels take their call from FOR YOU, else show as unrated.
+ */
+export function quickCall(r: Pick<Reel, 'isBS' | 'forYou' | 'score'>): QuickCall {
+  if (r.isBS) return 'crap';
+  const call = r.forYou.match(/^\s*(yes|no|skip)\b/i)?.[1]?.toLowerCase();
+  if (call === 'no' || call === 'skip') return 'crap';
+  if (r.score === null) return call === 'yes' ? 'worth' : 'unrated';
+  if (r.score >= TOP_SCORE) return 'asap';
+  if (r.score >= 5) return 'worth';
+  return 'crap';
+}
+

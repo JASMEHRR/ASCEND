@@ -1490,7 +1490,7 @@ const EMBED_TIMEOUT_MS = 12000;
  * Instagram reel/post, or a frame that never loads, shows a clean
  * "can't play here" box instead of a grey iframe.
  */
-export function VideoBox({ igUrl, className }: { igUrl: string; className: string }) {
+export function VideoBox({ igUrl, className, mediaOnly = false }: { igUrl: string; className: string; /** Clip Instagram's header and footer at every width, leaving only the video (Swipe Review). */ mediaOnly?: boolean }) {
   const src = embedUrl(igUrl);
   const ig = safeLink(igUrl);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -1541,7 +1541,9 @@ export function VideoBox({ igUrl, className }: { igUrl: string; className: strin
         onLoad={() => setState('ready')}
         onError={() => setState('failed')}
         // On a phone the frame is short, so Instagram's profile strip is pushed up out of view to leave room for the video.
-        className={`absolute inset-x-0 -top-[54px] h-[calc(100%+54px)] w-full border-0 transition-opacity lg:top-0 lg:h-full ${state === 'ready' ? 'opacity-100' : 'opacity-0'}`}
+        // mediaOnly: 17px wider so Instagram's scrollbar falls outside the window, header (54px) above it, footer below it.
+        style={mediaOnly ? { top: -54, left: 0, width: 'calc(100% + 17px)', height: 'calc(100% + 360px)' } : undefined}
+        className={`absolute inset-x-0 w-full border-0 transition-opacity ${mediaOnly ? '' : '-top-[54px] h-[calc(100%+54px)] lg:top-0 lg:h-full'} ${state === 'ready' ? 'opacity-100' : 'opacity-0'}`}
       />
     </div>
   );
