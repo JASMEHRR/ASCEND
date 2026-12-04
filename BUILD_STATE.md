@@ -13,16 +13,16 @@ Done means, checked live at phone width (390) and desktop:
 
 ## Stages
 1. Swipe on the video (see-through swipe layer, whole-screen gestures, flick). **done** 9a2352e
-2. Sync fix (no writes before the account's fresh copy arrives) + turn the five pages off again + no blank screen after a deploy. **todo**
-3. Phone shell: page-name header, labelled bar (4 + More), More sheet holds the rest and Settings. **todo**
-4. Walkthrough: first-run tour + per-page "?" guide. **todo**
-5. Home declutter. **todo**
-6. Settings fits the phone; Connections rewritten as plain cards. **todo**
-7. Page pass at 390: Internships, Reels, Arena, Strategy, Timetable, Attendance, My Modules. **todo**
+2. Sync fix (no writes before the account's fresh copy arrives) + turn the five pages off again + no blank screen after a deploy. **done** 3f0898a (modules switched off again by REST after deploy)
+3. Phone shell: page-name header, labelled bar (4 + More), More sheet holds the rest and Settings. **done** fe7bc91
+4. Walkthrough: first-run tour + per-page "?" guide. **done** fe7bc91 (+ guide waits for the tour)
+5. Home declutter. **done** df9cc88
+6. Settings fits the phone; Connections rewritten as plain cards. **done** df9cc88
+7. Page pass at 390: Internships, Reels, Arena, Strategy, Timetable, Attendance, My Modules. **done** a35ff0a
 8. Verify live (390 + desktop), ship, report. **todo**
 
 ## Now
-Stage 2.
+Stage 8: live check of every page at 390 and desktop.
 
 ## Blocked (needs JasMehr)
 Nothing.

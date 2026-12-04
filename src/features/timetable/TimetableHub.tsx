@@ -38,6 +38,8 @@ export default function TimetableHub() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Phones show one day at a time (the week grid needs sideways scrolling there); today first.
+  const [phoneDay, setPhoneDay] = useState<Weekday>(() => new Date().getDay() as Weekday);
 
   useEffect(() => {
     if (!user) return;
@@ -122,10 +124,13 @@ export default function TimetableHub() {
       )}
 
       <Panel>
-        <p className="mb-3 text-[11px] leading-snug text-white/35">
-          Upload a photo of your class schedule. Jarvis reads it once, you fix anything wrong, then it texts you 5 minutes
-          before every lesson — as long as the cron is running often enough (Settings → Connections).
-        </p>
+        {/* The how-to only matters before there is a timetable. */}
+        {!(sorted && sorted.length > 0) && (
+          <p className="mb-3 text-[14px] leading-snug text-white/60">
+            Upload a photo of your class schedule. Jarvis reads it, you fix anything it got wrong, and then it texts you
+            5 minutes before every class.
+          </p>
+        )}
 
         <input
           ref={fileRef}
@@ -137,7 +142,7 @@ export default function TimetableHub() {
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[12px] font-bold text-white/85 transition-all hover:border-white/20 hover:bg-white/[0.09] disabled:opacity-50 cursor-pointer"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 text-[14px] font-semibold text-white/85 transition-all hover:border-white/20 hover:bg-white/[0.09] disabled:opacity-50 cursor-pointer"
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
           {busy ? 'Reading...' : sorted && sorted.length > 0 ? 'Upload a different photo' : 'Upload timetable photo'}
@@ -147,8 +152,56 @@ export default function TimetableHub() {
 
         {sorted && sorted.length > 0 && (
           <div className="mt-3 space-y-3">
-            {/* Grid is wider than the panel on phones — its own scroll container, not the page's. */}
-            <div className="overflow-x-auto rounded-xl border border-white/8">
+            {/* Phone: one day at a time, as a list. */}
+            <div className="space-y-2 md:hidden">
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
+                {DAY_ORDER.map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setPhoneDay(d)}
+                    aria-pressed={phoneDay === d}
+                    className={`min-h-10 shrink-0 cursor-pointer rounded-full border px-3.5 text-[14px] font-semibold transition-colors ${
+                      phoneDay === d ? 'border-white/25 bg-white/15 text-white' : 'border-white/10 text-white/55 hover:text-white'
+                    }`}
+                  >
+                    {DAY_LABELS[d]}
+                  </button>
+                ))}
+              </div>
+              {sorted.filter((l) => l.day === phoneDay).length === 0 ? (
+                <p className="py-3 text-center text-[14px] text-white/45">No classes.</p>
+              ) : (
+                sorted
+                  .filter((l) => l.day === phoneDay)
+                  .map((lesson) => (
+                    <button
+                      key={lesson.id}
+                      onClick={() => setEditingId(lesson.id)}
+                      className={`flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-left transition-colors ${
+                        editingId === lesson.id ? 'border-brand-400/50 bg-brand-500/15' : 'border-white/8 bg-white/[0.03] hover:border-white/20'
+                      }`}
+                    >
+                      <span className="w-16 shrink-0 text-[13px] text-white/55">{to12h(lesson.start)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold text-white">{lesson.subject || '(untitled)'}</span>
+                        <span className="block truncate text-[13px] text-white/50">
+                          until {to12h(lesson.end)}
+                          {lesson.room ? ` · ${lesson.room}` : ''}
+                        </span>
+                      </span>
+                    </button>
+                  ))
+              )}
+              <button
+                onClick={() => addLesson(phoneDay)}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 text-[14px] font-semibold text-white/60 hover:text-white"
+              >
+                <Plus size={15} /> Add a class on {DAY_LABELS[phoneDay]}
+              </button>
+            </div>
+
+            {/* Wider screens: the whole week as a grid. */}
+            <div className="hidden overflow-x-auto rounded-xl border border-white/8 md:block">
               <table className="w-full min-w-[640px] border-collapse text-left">
                 <thead>
                   <tr>

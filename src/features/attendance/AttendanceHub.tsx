@@ -135,49 +135,52 @@ export default function AttendanceHub() {
               const key = `${l.id}_${dateKey}`;
               const busy = busyKey === key;
               return (
-                <div key={l.id} className="flex items-center gap-2.5 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2">
+                // Name on top, buttons under it: side by side on a phone, the buttons squeezed the subject down to "M...".
+                <div key={l.id} className="flex flex-col gap-2 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5 sm:flex-row sm:items-center sm:gap-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-semibold text-white/85">{l.subject || '(untitled)'}</span>
-                    <span className="block font-mono text-[10.5px] text-white/40">
-                      {to12h(l.start)}–{to12h(l.end)}
+                    <span className="block truncate text-[15px] font-semibold text-white/90">{l.subject || '(untitled)'}</span>
+                    <span className="block text-[13px] text-white/50">
+                      {to12h(l.start)} to {to12h(l.end)}
                       {l.room ? ` · ${l.room}` : ''}
                     </span>
                   </span>
+                  <span className="flex items-center gap-2">
                   <button
                     onClick={() => mark(l, 'attended')}
                     disabled={busy}
-                    className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[10.5px] font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-40 ${
+                    className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-40 sm:flex-none ${
                       rec?.status === 'attended'
                         ? 'border-brand-400/40 bg-brand-500/20 text-brand-300'
                         : 'border-white/10 bg-white/[0.04] text-white/40 hover:text-white'
                     }`}
                   >
-                    <Check size={11} /> Attended
+                    <Check size={14} /> Attended
                   </button>
                   <button
                     onClick={() => mark(l, 'not_attended')}
                     disabled={busy}
-                    className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[10.5px] font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-40 ${
+                    className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-40 sm:flex-none ${
                       rec?.status === 'not_attended'
                         ? 'border-red-400/40 bg-red-500/20 text-red-300'
                         : 'border-white/10 bg-white/[0.04] text-white/40 hover:text-white'
                     }`}
                   >
-                    <X size={11} /> Not attended
+                    <X size={14} /> Missed
                   </button>
                   <button
                     onClick={() => mark(l, 'did_not_happen')}
                     disabled={busy}
                     aria-label="Did not happen (cancelled)"
                     title="Did not happen — cancelled, doesn't count against you"
-                    className={`flex shrink-0 items-center justify-center rounded-full border p-1.5 transition-colors cursor-pointer disabled:opacity-40 ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 ${
                       rec?.status === 'did_not_happen'
                         ? 'border-white/30 bg-white/15 text-white/80'
                         : 'border-white/10 bg-white/[0.04] text-white/30 hover:text-white/70'
                     }`}
                   >
-                    <CalendarOff size={12} />
+                    <CalendarOff size={15} />
                   </button>
+                  </span>
                 </div>
               );
             })}
@@ -187,7 +190,7 @@ export default function AttendanceHub() {
 
       <Panel>
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-white/40">
+          <p className="text-[14px] font-semibold text-white/60">
             Last {STATS_WINDOW_DAYS} days
           </p>
           {overall !== null && (

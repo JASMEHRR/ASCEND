@@ -689,7 +689,8 @@ export function ReelsView({
           </div>
         ) : !querying && view === 'home' ? (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* Light chips, not four big number tiles: the counts are a way in, not the point. */}
+            <div className="flex flex-wrap gap-2">
               <SpecialTile label="All" count={counts.all} onClick={() => open('all')} />
               <SpecialTile label="⭐ Top rated" count={counts.top} onClick={() => open('top')} />
               <SpecialTile label="🚩 BS" count={counts.bs} danger onClick={() => open('bs')} />
@@ -1051,10 +1052,10 @@ function SpecialTile({ label, count, onClick, danger = false }: { label: string;
   return (
     <button
       onClick={onClick}
-      className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] px-1 py-2.5 transition-colors hover:bg-white/[0.06]"
+      className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 transition-colors hover:bg-white/[0.06]"
     >
-      <span className={`text-xl font-extrabold leading-none ${danger && count > 0 ? 'text-red-300' : 'text-white'}`}>{count}</span>
-      <span className="mt-1 truncate text-[12px] font-semibold text-white/50">{label}</span>
+      <span className="text-[14px] font-semibold text-white/70">{label}</span>
+      <span className={`text-[14px] font-bold ${danger && count > 0 ? 'text-red-300' : 'text-white'}`}>{count}</span>
     </button>
   );
 }

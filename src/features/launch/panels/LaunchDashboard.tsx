@@ -3,7 +3,7 @@ import Panel from '../../../components/ui/Panel';
 import Button from '../../../components/ui/Button';
 import { useDialog } from '../../../context/DialogContext';
 import type { LaunchState, ProspectStatus } from '../types';
-import { SectionHeader, STATUS_META } from './shared';
+import { STATUS_META } from './shared';
 
 const FUNNEL: ProspectStatus[] = ['new', 'messaged', 'loom_sent', 'replied', 'call_booked'];
 
@@ -37,18 +37,12 @@ export default function LaunchDashboard({
   };
 
   return (
-    <div className="max-w-5xl space-y-8">
-      <SectionHeader
-        kicker="Command center"
-        title="Launch Dashboard"
-        subtitle="Your offer, your pipeline, and the funnel — the only numbers that matter until the first client pays."
-      />
-
+    <div className="max-w-5xl space-y-5">
       <Panel accent>
         {activeOffer ? (
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div className="min-w-0">
-              <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-brand-400">Active offer</p>
+              <p className="text-[13px] font-semibold text-brand-300">Active offer</p>
               <h3 className="mt-1 text-2xl font-extrabold text-white">{activeOffer.title}</h3>
               <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-white/50">{activeOffer.whatYouSell}</p>
               <p className="mt-2 text-[13px] text-white/70"><span className="font-semibold text-white">Selling to:</span> {activeOffer.whoYouSellTo}</p>
@@ -56,7 +50,7 @@ export default function LaunchDashboard({
             <div className="flex shrink-0 gap-3">
               {activeOffer.pricingTiers.map((t) => (
                 <div key={t.name} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-center">
-                  <p className="text-[9px] font-mono font-bold uppercase tracking-widest text-white/40">{t.name}</p>
+                  <p className="text-[13px] font-semibold text-white/55">{t.name}</p>
                   <p className="text-lg font-extrabold text-white">${(t.price / 1000).toFixed(t.price % 1000 ? 1 : 0)}K</p>
                 </div>
               ))}
@@ -71,11 +65,11 @@ export default function LaunchDashboard({
       </Panel>
 
       <div>
-        <p className="mb-3 text-[10px] font-mono font-bold uppercase tracking-widest text-white/40">Funnel</p>
+        <p className="mb-3 text-[13px] font-semibold text-white/55">Funnel</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {FUNNEL.map((s, i) => (
             <Panel key={s} accent={s === 'call_booked'}>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-white/40">{i + 1}. {STATUS_META[s].label}</p>
+              <p className="text-[13px] font-semibold text-white/55">{i + 1}. {STATUS_META[s].label}</p>
               <p className={`mt-1 text-3xl font-extrabold ${s === 'call_booked' ? 'text-brand-400' : 'text-white'}`}>{funnel[s] ?? 0}</p>
             </Panel>
           ))}
@@ -90,7 +84,7 @@ export default function LaunchDashboard({
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-white/40">30-day plan</p>
+            <p className="text-[13px] font-semibold text-white/55">30-day plan</p>
             <p className="mt-1 text-[13px] text-white/50">{state.planDone.length} of {30 * 3} daily tasks checked off.</p>
           </div>
           <p className="text-2xl font-extrabold text-white">{planPct}%</p>
@@ -102,7 +96,7 @@ export default function LaunchDashboard({
 
       <div>
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-white/40">Pipeline</p>
+          <p className="text-[13px] font-semibold text-white/55">Pipeline</p>
           <button className="text-[13px] font-semibold text-brand-400 hover:text-brand-300 transition-colors cursor-pointer" onClick={goToProspects}>+ Add prospects</button>
         </div>
         {prospects.length === 0 ? (

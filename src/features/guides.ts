@@ -32,7 +32,7 @@ export const GUIDES: Record<FeatureId, PageGuide> = {
     steps: [
       'Tick a habit once it is done. Ticks build your score and streak.',
       'Join a room to share a board and a live leaderboard with friends.',
-      'The puzzle tab is a short daily warm-up.',
+      'Puzzle: the picture your ticks build, plus games with your room.',
     ],
   },
   physio: {
