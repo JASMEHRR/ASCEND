@@ -17,8 +17,12 @@ import { headlineOf, quickCall, type QuickCall } from './logic';
 import type { Reel } from './types';
 import { VideoBox } from './ReelsHub';
 
-/** How far a sideways drag must go to change cards. */
-const SWIPE_PX = 50;
+/** How far a sideways drag must go to change cards, or a quick flick past FLICK_PX. */
+const SWIPE_PX = 60;
+const FLICK_PX = 25;
+const FLICK_SPEED = 0.45; // px per ms
+/** The gap left in the swipe layer over the video, so Instagram's play button still takes taps. */
+const PLAY_HOLE = 104;
 const FLY_MS = 200;
 
 const CALL: Record<QuickCall, { label: string; className: string }> = {
@@ -70,16 +74,18 @@ export function SwipeReview({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Touch swipe on the card (the video itself keeps its own touches, so swipe
-  // on the tag or the line under it). Only clearly sideways drags count
-  // (|dx| > 1.3 x |dy| after 10px); past SWIPE_PX the card flies off and the
-  // next (or previous) one comes in.
+  // Swipe anywhere on the screen, video included: touches on the Instagram
+  // frame never reach this page, so a see-through layer sits over the video
+  // (with a gap in the middle for Instagram's play button) and the handlers
+  // live on the whole screen. Only clearly sideways drags count
+  // (|dx| > 1.3 x |dy| after 10px); past SWIPE_PX, or a quick flick, the card
+  // flies off and the next (or previous) one comes in. Mouse drags work too.
   const [dx, setDx] = useState(0);
   const [fly, setFly] = useState<-1 | 1 | null>(null);
-  const drag = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; t: number; horizontal: boolean } | null>(null);
   const onDown = (e: ReactPointerEvent) => {
-    if (paused || fly || e.pointerType === 'mouse') return;
-    drag.current = { x: e.clientX, y: e.clientY, horizontal: false };
+    if (paused || fly || !reel || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, horizontal: false };
   };
   const onMove = (e: ReactPointerEvent) => {
     const d = drag.current;
@@ -97,11 +103,15 @@ export function SwipeReview({
     }
     setDx(mx);
   };
-  const onUp = () => {
+  const onUp = (e: ReactPointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (d?.horizontal && Math.abs(dx) >= SWIPE_PX) {
-      const dir = dx < 0 ? -1 : 1;
+    // Where the finger lifted, not the last rendered dx: a fast flick can end
+    // before React has drawn its final move.
+    const moved = d ? e.clientX - d.x : 0;
+    const speed = d ? Math.abs(moved) / Math.max(1, e.timeStamp - d.t) : 0;
+    if (d?.horizontal && (Math.abs(moved) >= SWIPE_PX || (Math.abs(moved) >= FLICK_PX && speed >= FLICK_SPEED))) {
+      const dir = moved < 0 ? -1 : 1;
       if (dir === 1 && at === 0) return setDx(0); // nothing before the first card
       setFly(dir);
       window.setTimeout(() => {
@@ -124,7 +134,18 @@ export function SwipeReview({
 
   return createPortal(
     // z-[55]: above the phone nav bar (z-50), below the undo bar (z-60) and the delete confirm (z-70).
-    <div role="dialog" aria-modal="true" aria-label="Swipe review" className="fixed inset-0 z-[55] flex flex-col bg-black">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Swipe review"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onCancel}
+      // Nothing in here scrolls, so the browser is told not to claim any drag for itself.
+      style={{ touchAction: 'none' }}
+      className="fixed inset-0 z-[55] flex select-none flex-col bg-black"
+    >
       <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <div className="flex items-center gap-2 pb-2">
           <span className="font-mono text-[13px] font-bold text-white/70" aria-live="polite">
@@ -140,11 +161,7 @@ export function SwipeReview({
           <>
             {/* The card: the reel, the call on its front, one line under it. */}
             <div
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onCancel}
-              style={{ touchAction: 'pan-y', transform, transition: fly ? `transform ${FLY_MS}ms ease-in` : dx ? 'none' : 'transform 200ms' }}
+              style={{ transform, transition: fly ? `transform ${FLY_MS}ms ease-in` : dx ? 'none' : 'transform 200ms' }}
               className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-white/[0.04]"
             >
               <span
@@ -156,8 +173,9 @@ export function SwipeReview({
                   and footer are clipped and only the video shows. Keyed by reel: moving on
                   unmounts the old embed before the next one mounts. */}
               <div className="flex min-h-0 flex-1 items-center justify-center">
-                <div className="aspect-[4/5] max-h-full w-full max-w-[360px]">
+                <div className="relative aspect-[4/5] max-h-full w-full max-w-[360px]">
                   <VideoBox key={reel.id} igUrl={reel.igUrl} mediaOnly className="h-full rounded-none border-0" />
+                  <SwipeLayer />
                 </div>
               </div>
               {/* Padding on the wrapper: on the clamped line itself it would show the hidden third line. */}
@@ -203,5 +221,23 @@ export function SwipeReview({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * See-through layer over the video that catches swipes, in four pieces around
+ * a PLAY_HOLE square in the middle, where Instagram's play button sits, so a
+ * tap there still plays or pauses the reel.
+ */
+function SwipeLayer() {
+  const near = `calc(50% - ${PLAY_HOLE / 2}px)`;
+  const far = `calc(50% + ${PLAY_HOLE / 2}px)`;
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5]" data-swipe-layer>
+      <div className="pointer-events-auto absolute inset-x-0 top-0" style={{ bottom: far }} />
+      <div className="pointer-events-auto absolute inset-x-0 bottom-0" style={{ top: far }} />
+      <div className="pointer-events-auto absolute left-0" style={{ top: near, height: PLAY_HOLE, right: far }} />
+      <div className="pointer-events-auto absolute right-0" style={{ top: near, height: PLAY_HOLE, left: far }} />
+    </div>
   );
 }
