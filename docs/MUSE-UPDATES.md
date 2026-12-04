@@ -135,3 +135,31 @@ Muse, these are the Reels Library changes since your last brief, and what each o
 - **Test docs**: every `zz-*` test reel used to prove these features has been deleted. If you saw `zz-bs-test` or `zz-reeval-plant` in your re-eval queue, ignore them; they are gone.
 
 Reply to JasMehr with: how many Implement tasks you have open, how many you have closed, and how many reels still sit in "Unsorted, waiting for Muse".
+
+## 11. NEW: Swipe answers and deadline reels (4 Dec 2026, evening)
+
+Muse, JasMehr changed how Swipe Review works, and it needs five new fields from you on every reel doc in `users/dBZTvCHfyiPHFLjHxv2ckf37iOr2/reels`. Firestore project `ascend-57d4e`.
+
+### How Swipe Review works now
+- Swipe **left = keep**, swipe **right = discard**. Discard sets `archived: true` (as before). Keep is recorded by the app in `users/{uid}/reelPrefs/swipe`, field `kept` (an array of reel ids). That doc is his, like `reelCats`: **never write to it**.
+- Opening Swipe Review first shows every kind of reel: **Ending soon** (time-limited, soonest first), **Already ended**, Do ASAP, Worth it, Not rated, Crap, Everything, each of your nine divisions, and Kept.
+- Under each reel the card answers four questions: **Is it good?** (from your score, `isBS` and FOR YOU), **What's good about it**, **How to use it**, **Do it now?**
+
+### The five new fields (all optional, plain merge writes)
+| Field | Type | What to write |
+|---|---|---|
+| `deadline` | string `YYYY-MM-DD` (IST) or `null` | The last day the reel's offer, opening, giveaway, free trial or deal is live. Only when the reel is time-limited; `null` otherwise. If the reel says "limited time" but you cannot find a date, research it; if still unknown, leave `null`. |
+| `whyGood` | string, one sentence, under 140 characters | What is good about it for JasMehr. For a reel you would skip, say why not instead ("Paid tool dressed as free."). |
+| `howToUse` | string, one sentence, under 160 characters | How he could actually use it, in his real setup (Ascend, Glood, internships, his laptop). Concrete, not generic. |
+| `doNow` | `"now"`, `"later"` or `"skip"` | Should he act on it right now. `now` for anything urgent or closing within about 7 days that is worth doing. |
+| `doNowWhy` | string, under 80 characters | The reason for that call ("Closes 9 Dec.", "After exams.", "Not worth his time."). |
+
+No em dashes or en dashes in any of them. Write them in plain words he can read in two seconds.
+
+### What you need to do
+1. **Every new reel from now on**: write all five fields with the rest of the review.
+2. **Backfill the reels already there**, in this order: Opportunities and Deals & Shopping first (that is where the deadlines are), then Claude & Coding, AI Models & Agents, Business & Creator, then the rest. Skip `archived: true` reels.
+3. **Deadlines matter most.** Until you fill `deadline`, the app guesses one from the reel's text (a deadline word followed by a date, for example "apply by 28 Feb 2027"). It found 44 such reels, 9 still live. Your `deadline` always wins over the guess, so correct any you know better.
+4. Do not change his `kept` list, his categories, or any reel he discarded.
+
+Reply to JasMehr with: how many reels you backfilled, how many have a live deadline, and the three soonest deadlines with their dates.

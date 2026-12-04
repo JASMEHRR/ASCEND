@@ -11,15 +11,15 @@ Done means, checked at phone width on the preview page and live on his account:
 - Rules untouched (kept list lives in reelPrefs/swipe, already owner-writable).
 
 ## Stages
-1. Logic: deadline parser, card answers, decks, kept store; tests. **todo**
-2. Swipe screen: picker + deck, left keep / right discard, card answers. **todo**
-3. List rows: same swipe meaning; Ending soon chip on Reels home. **todo**
-4. Preview page samples; verify at 390 with synthetic touch; ship. **todo**
-5. Muse brief (doc section 11 + inbox task). **todo**
+1. Logic: deadline parser, card answers, decks, kept store; tests. **done** bd49f12
+2. Swipe screen: picker + deck, left keep / right discard, card answers. **done** bd49f12
+3. List rows: same swipe meaning; Ending soon chip on Reels home. **done** bd49f12
+4. Preview page samples; verify at 390 with synthetic touch; ship. **done** bd49f12 (375x812 and 375x667)
+5. Muse brief (doc section 11 + inbox task). **done** coach-inbox/DmQQVUmvGAXUxZzCaOZ4
 6. Live check on his account; report. **todo**
 
 ## Now
-Stage 1.
+Stage 6: live check on his account.
 
 ## Blocked (needs JasMehr)
 Nothing.
