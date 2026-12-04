@@ -103,12 +103,7 @@ export function Walkthrough({ onDone }: { onDone: () => void }) {
 
   // The card sits on the far side of the lit-up target, or in the middle when there is none.
   const pad = 8;
-  const below = rect ? rect.top + rect.height / 2 < window.innerHeight / 2 : false;
-  const cardStyle: CSSProperties = rect
-    ? below
-      ? { top: Math.min(rect.bottom + pad + 12, window.innerHeight - 260) }
-      : { bottom: Math.max(window.innerHeight - rect.top + pad + 12, 16) }
-    : { top: '50%', transform: 'translateY(-50%)' };
+  const cardStyle = placeCard(rect, pad);
 
   return createPortal(
     <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label="Tour">
@@ -127,7 +122,7 @@ export function Walkthrough({ onDone }: { onDone: () => void }) {
           }}
         />
       )}
-      <div className="absolute inset-x-4 mx-auto max-w-sm" style={cardStyle}>
+      <div className="absolute mx-auto max-w-sm" style={cardStyle}>
         <div className="rounded-3xl border border-white/12 bg-app p-5 shadow-2xl">
           <p className="text-[12px] font-semibold text-brand-300">
             {i + 1} of {steps.length}
@@ -163,4 +158,23 @@ export function Walkthrough({ onDone }: { onDone: () => void }) {
     </div>,
     document.body,
   );
+}
+
+/**
+ * Where the card goes: below the lit-up target if it fits, else above it,
+ * else (a tall target such as the desktop sidebar) beside it, vertically
+ * centred. With no target, in the middle of the screen.
+ */
+function placeCard(rect: DOMRect | null, pad: number): CSSProperties {
+  const CARD_H = 240;
+  const gap = pad + 12;
+  const sides: CSSProperties = { left: 16, right: 16 };
+  if (!rect) return { ...sides, top: '50%', transform: 'translateY(-50%)' };
+  const below = window.innerHeight - rect.bottom - gap;
+  const above = rect.top - gap;
+  if (below >= CARD_H && (below >= above || above < CARD_H)) return { ...sides, top: rect.bottom + gap };
+  if (above >= CARD_H) return { ...sides, bottom: window.innerHeight - rect.top + gap };
+  const besideLeft = rect.right + gap;
+  if (window.innerWidth - besideLeft >= 360) return { left: besideLeft, width: 384, maxWidth: `calc(100vw - ${besideLeft + 16}px)`, top: '50%', transform: 'translateY(-50%)', marginLeft: 0 };
+  return { ...sides, top: '50%', transform: 'translateY(-50%)' };
 }
