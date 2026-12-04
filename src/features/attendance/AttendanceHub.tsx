@@ -4,7 +4,7 @@
  * Timetable module manages — this is purely the "did it happen" log on top.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ChevronLeft, ChevronRight, Check, X, CalendarOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, X, CalendarOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Panel from '../../components/ui/Panel';
 import { to12h, toDateKey } from '../../lib/time';
@@ -97,12 +97,7 @@ export default function AttendanceHub() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-8">
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white">
-          <CalendarCheck size={18} className="text-brand-400" /> Attendance
-        </h2>
-      </div>
-      <p className="-mt-3 text-[11px] leading-snug text-white/35">
+      <p className="text-[13px] leading-snug text-white/50">
         Mark each day as it happens. Field Work and Free periods aren't tracked; SIP and Mentor Meeting count together as one subject, SIP.
       </p>
 

@@ -127,11 +127,11 @@ export default function ArenaToday({
                 className="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.slot.color }} />
-                <h3 className="font-mono text-[9.5px] font-bold uppercase tracking-widest text-white/45">
+                <h3 className="text-[14px] font-semibold text-white/75">
                   {group.slot.label}
                 </h3>
-                <span className="hidden truncate text-[9.5px] text-white/25 sm:inline">{group.slot.hint}</span>
-                <span className="ml-auto shrink-0 font-mono text-[9.5px] text-white/30">
+                <span className="hidden truncate text-[13px] text-white/40 sm:inline">{group.slot.hint}</span>
+                <span className="ml-auto shrink-0 text-[13px] font-semibold text-white/50">
                   {cleared}/{liveInGroup.length}
                 </span>
                 <ChevronDown
@@ -549,7 +549,7 @@ function Stat({
 }) {
   return (
     <div className="rounded-xl border border-white/8 bg-white/[0.03] px-2 py-2 sm:rounded-2xl sm:px-3.5 sm:py-2.5">
-      <p className="flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-white/40 sm:gap-1.5 sm:text-[9.5px] sm:tracking-widest">
+      <p className="flex items-center gap-1 text-[12px] font-medium text-white/55 sm:gap-1.5 sm:text-[13px]">
         {icon}
         <span className="truncate sm:hidden">{short ?? label}</span>
         <span className="hidden truncate sm:inline">{label}</span>

@@ -45,8 +45,9 @@ export const GUIDES: Record<FeatureId, PageGuide> = {
     what: 'Your freelance offer, pipeline and outreach in one place.',
     steps: [
       'Command: your offer and the five-step funnel, from new lead to call booked.',
-      'Validate: check an idea before you build it.',
-      'Offer: write and sharpen what you sell.',
+      'Validate and Offer: check an idea, then write what you sell.',
+      'Prospects and Outreach: who to contact, and the message to send them.',
+      'Ideas: anything else you are thinking about.',
     ],
   },
   vision: {

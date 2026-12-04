@@ -54,16 +54,10 @@ export default function CustomModulesHub() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[15px] font-bold text-white">My Modules</h2>
-          <p className="text-[11.5px] text-white/40">
-            Ask Jarvis to build one, or add it yourself — no coding, appears instantly.
-          </p>
-        </div>
+      <div className="flex items-center justify-end">
         <button
           onClick={() => setCreating((v) => !v)}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500 px-3.5 py-2 text-[11px] font-bold text-black transition-all hover:bg-brand-400 cursor-pointer"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-500 px-4 text-[14px] font-bold text-black transition-all hover:bg-brand-400 cursor-pointer"
         >
           <Plus size={14} /> New module
         </button>

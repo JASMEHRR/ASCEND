@@ -111,15 +111,9 @@ export default function TimetableHub() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-8">
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white">
-          <CalendarDays size={18} className="text-brand-400" /> Timetable
-        </h2>
-      </div>
-
       {next && (
         <Panel accent>
-          <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-brand-400">Next lesson</p>
+          <p className="text-[13px] font-semibold text-brand-300">Next class</p>
           <p className="mt-1 text-[14px] font-semibold text-white/90">
             {next.lesson.subject || '(untitled)'} — {next.label}
             {next.lesson.room ? ` · ${next.lesson.room}` : ''}

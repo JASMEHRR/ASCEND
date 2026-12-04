@@ -28,7 +28,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Film,
   Flag,
   Layers,
   Zap,
@@ -540,34 +539,20 @@ export function ReelsView({
     <div ref={topRef} className="mx-auto flex w-full max-w-6xl scroll-mt-4 gap-5 pb-8">
       {/* The list, or (while a reel is open) the decision view in its place. */}
       <div className={`min-w-0 flex-1 flex-col gap-4 ${selected ? 'hidden' : 'flex'}`}>
-        <div>
+        {/* The app header names the page; inside a group, this is the way back out. */}
+        {heading && (
           <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white">
-            {heading ? (
-              <button
-                onClick={() => open('home')}
-                className="flex cursor-pointer items-center gap-2 text-white/50 hover:text-white"
-                aria-label="Back to all divisions"
-              >
-                <ArrowLeft size={16} /> Reels
-              </button>
-            ) : (
-              <>
-                <Film size={18} className="text-brand-400" /> Reels Library
-              </>
-            )}
-            {heading && (
-              <>
-                <ChevronRight size={14} className="text-white/30" />
-                <span className="min-w-0 truncate">{heading}</span>
-              </>
-            )}
+            <button
+              onClick={() => open('home')}
+              className="flex min-h-10 cursor-pointer items-center gap-2 text-white/50 hover:text-white"
+              aria-label="Back to all divisions"
+            >
+              <ArrowLeft size={16} /> Reels
+            </button>
+            <ChevronRight size={14} className="text-white/30" />
+            <span className="min-w-0 truncate">{heading}</span>
           </h2>
-          {!heading && (
-            <p className="mt-1 text-[13px] leading-snug text-white/50">
-              {counts.all} reels you sent Muse, reviewed and sorted. Pick a division, or search across all of them.
-            </p>
-          )}
-        </div>
+        )}
 
         <div className="flex items-center gap-2">
           <label className="relative block min-w-0 flex-1">

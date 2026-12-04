@@ -43,14 +43,14 @@ export default function LaunchHub({
   return (
     <div className="flex flex-col gap-6 pb-8">
       {/* Sub-tab navigation */}
-      <nav className="flex gap-1.5 overflow-x-auto custom-scrollbar rounded-2xl border border-white/10 bg-white/[0.03] p-1.5" aria-label="Strategic Command sections">
+      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" style={{ scrollbarWidth: 'none' }} aria-label="Strategy sections">
         {visibleTabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
             aria-current={tab === t.key ? 'page' : undefined}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-              tab === t.key ? 'bg-white/12 text-white' : 'text-white/45 hover:text-white/80 hover:bg-white/[0.05]'
+            className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold transition-colors cursor-pointer ${
+              tab === t.key ? 'border-white/25 bg-white/15 text-white' : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white'
             }`}
           >
             {t.icon}

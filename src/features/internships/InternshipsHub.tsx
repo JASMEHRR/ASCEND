@@ -9,8 +9,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Briefcase,
   Search,
+  SlidersHorizontal,
   ExternalLink,
   Link2Off,
   Send,
@@ -152,6 +152,8 @@ export function InternshipsView({
   const [museState, setMuseState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [filters, setFilters] = useState<InternshipFilters>(EMPTY_FILTERS);
   const [showHidden, setShowHidden] = useState(false);
+  // Status and the yes/no filters fold away behind one Filters button.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<SectionId>>(() => new Set(['done']));
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [saves, setSaves] = useState<Record<string, SaveState>>({});
@@ -218,6 +220,7 @@ export function InternshipsView({
   const hiddenCount = useMemo(() => (items ?? []).filter((i) => i.status === 'skipped' || i.status === 'closed').length, [items]);
   const revealHidden = showHidden || filters.status === 'skipped' || filters.status === 'closed';
   const visibleSections = SECTION_ORDER.filter((s) => sections[s.id].length > 0 && (s.id !== 'hidden' || revealHidden));
+  const extraFilters = [filters.status !== 'all', filters.remoteOnly, filters.fundedOnly, filters.autoOnly, showHidden].filter(Boolean).length;
   const filtersActive =
     filters.search.trim() !== '' || filters.status !== 'all' || filters.remoteOnly || filters.fundedOnly || filters.autoOnly || filters.dueSoon || filters.dueToday;
 
@@ -244,18 +247,22 @@ export function InternshipsView({
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
-      <div>
-        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white">
-          <Briefcase size={18} className="text-brand-400" /> Internships
-        </h2>
-        <p className="mt-1 text-[13px] leading-snug text-white/50">
-          Priority: the May to July 2027 summer internship (SIP). Muse finds, scores and applies; you decide.
-        </p>
-      </div>
-
-      {/* The counters double as quick filters; Total clears everything. */}
-      <div className="grid grid-cols-5 gap-2">
-        <StatTile label="Total" value={counts.total} on={!filtersActive} onClick={() => setFilters(EMPTY_FILTERS)} />
+      {/* The counters double as quick filters: tap one to see just those, tap it again for everything. */}
+      <div className="grid grid-cols-4 gap-2">
+        <StatTile
+          label="Due today"
+          value={counts.dueToday}
+          danger={counts.dueToday > 0}
+          on={filters.dueToday}
+          onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, dueToday: !f.dueToday }))}
+        />
+        <StatTile
+          label="This week"
+          value={counts.closingSoon}
+          danger={counts.closingSoon > 0}
+          on={filters.dueSoon}
+          onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, dueSoon: !f.dueSoon }))}
+        />
         <StatTile
           label="Queued"
           value={counts.queued}
@@ -269,24 +276,11 @@ export function InternshipsView({
           on={filters.status === 'applied'}
           onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, status: f.status === 'applied' ? 'all' : 'applied' }))}
         />
-        <StatTile
-          label="Due today"
-          value={counts.dueToday}
-          danger={counts.dueToday > 0}
-          on={filters.dueToday}
-          onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, dueToday: !f.dueToday }))}
-        />
-        <StatTile
-          label={`Due in ${SOON_DAYS}d`}
-          value={counts.closingSoon}
-          danger={counts.closingSoon > 0}
-          on={filters.dueSoon}
-          onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, dueSoon: !f.dueSoon }))}
-        />
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="relative block">
+        <div className="flex gap-2">
+        <label className="relative block min-w-0 flex-1">
           <span className="sr-only">Search by title or company</span>
           <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35" />
           <input
@@ -294,9 +288,21 @@ export function InternshipsView({
             value={filters.search}
             onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
             placeholder="Search title or company"
-            className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-[14px] text-white placeholder:text-white/30 outline-none focus:border-brand-400/50"
+            className="min-h-11 w-full rounded-2xl border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-[16px] text-white placeholder:text-white/35 outline-none focus:border-brand-400/50 md:text-[14px]"
           />
         </label>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-expanded={filtersOpen}
+          className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-2xl border px-3.5 text-[14px] font-semibold transition-colors ${
+            filtersOpen || extraFilters > 0 ? 'border-brand-400/45 bg-brand-500/15 text-brand-300' : 'border-white/10 bg-white/[0.04] text-white/70 hover:text-white'
+          }`}
+        >
+          <SlidersHorizontal size={15} /> Filters{extraFilters > 0 ? ` (${extraFilters})` : ''}
+        </button>
+        </div>
+        {filtersOpen && (
         <div className="flex flex-wrap items-center gap-1.5">
           <label className="relative">
             <span className="sr-only">Filter by status</span>
@@ -335,6 +341,7 @@ export function InternshipsView({
             </button>
           )}
         </div>
+        )}
       </div>
 
       {loadError ? (
@@ -494,12 +501,11 @@ function deadlineInfo(text: string): { label: string; tone: 'soon' | 'passed' | 
   return { label: `${text} · ${when}`, tone: days <= SOON_DAYS ? 'soon' : 'normal' };
 }
 
-const ICON_BTN = 'flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border transition-colors';
-
 /**
- * One line per internship: score, company, place, stipend, then the link and
- * the four actions as small icons. Tapping the text opens the details
- * (role, deadline, badges, flags, score reason, last email, notes) below it.
+ * One internship: score, company, and one line of role, place and stipend.
+ * Tapping it opens what to do (open the listing, queue, applied, done, skip,
+ * each with its name) and the details (deadline, badges, flags, score reason,
+ * last email, notes).
  */
 function InternshipRow({
   item,
@@ -529,88 +535,75 @@ function InternshipRow({
 
   return (
     <article className={`rounded-xl border bg-white/[0.03] transition-colors ${border} ${muted ? 'opacity-60' : ''}`}>
-      <div className="flex items-center gap-1 py-1.5 pl-1.5 pr-1">
-        <button
-          onClick={onToggleExpand}
-          aria-expanded={expanded}
-          title={item.title}
-          className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg text-left"
-        >
-          <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-brand-500/15 px-1 font-mono text-[12.5px] font-bold text-brand-300">
-            {item.score ?? '-'}
-          </span>
-          {/* The company shortens first so the place stays visible on a narrow phone. */}
-          <span className="flex min-w-0 flex-1 items-center text-[13px] text-white/55">
+      <button
+        type="button"
+        onClick={onToggleExpand}
+        aria-expanded={expanded}
+        title={item.title}
+        className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left"
+      >
+        <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 px-1 font-mono text-[14px] font-bold text-brand-300">
+          {item.score ?? '-'}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-1.5">
             {deadline?.tone === 'soon' && (
-              <span
-                role="img"
-                aria-label="Closes within 7 days"
-                title="Closes within 7 days"
-                className="mr-1 h-1.5 w-1.5 shrink-0 rounded-full bg-red-400"
-              />
+              <span role="img" aria-label="Closes within 7 days" title="Closes within 7 days" className="h-2 w-2 shrink-0 rounded-full bg-red-400" />
             )}
-            <span className="min-w-0 truncate">
-              <span className="font-semibold text-white">{name}</span>
-              {item.role && <span className="hidden sm:inline"> · {item.role}</span>}
-            </span>
-            {place && <span className="ml-1 max-w-[50%] shrink-0 truncate">· {place}</span>}
+            <span className="truncate text-[15px] font-semibold text-white">{name}</span>
+            {item.status !== 'to-review' && (
+              <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/65">{STATUS_LABEL[item.status]}</span>
+            )}
           </span>
-        </button>
-
-        {stipend && (
-          <span
-            title={item.floorCheck ? `${item.stipendText} · floor: ${item.floorCheck}` : item.stipendText}
-            className={`max-w-[5rem] shrink-0 truncate pl-1 text-[12.5px] font-semibold ${lowStipend ? 'text-red-300' : stipend === UNKNOWN_PAY ? 'text-white/35' : 'text-white/75'}`}
-          >
-            {stipend}
+          <span className="mt-0.5 block truncate text-[13px] text-white/55">
+            {[item.role, place].filter(Boolean).join(' · ')}
+            {stipend && (
+              <span className={lowStipend ? 'text-red-300' : stipend === UNKNOWN_PAY ? 'text-white/40' : 'text-white/75'}>
+                {item.role || place ? ' · ' : ''}
+                {stipend}
+              </span>
+            )}
           </span>
-        )}
-
-        {link ? (
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${name} listing`}
-            title="Open listing"
-            className={`${ICON_BTN} border-brand-400/30 text-brand-300 hover:bg-brand-500/15`}
-          >
-            <ExternalLink size={14} />
-          </a>
-        ) : (
-          <span role="img" aria-label="Link missing" title="Link missing" className={`${ICON_BTN} border-white/8 text-white/25`}>
-            <Link2Off size={14} />
-          </span>
-        )}
-
-        <div className="flex shrink-0 gap-0.5 border-l border-white/10 pl-1">
-          {ACTIONS.map((a) => {
-            const active = item.status === a.status;
-            const Icon = a.icon;
-            return (
-              <button
-                key={a.status}
-                onClick={() => onStatus(active ? 'to-review' : a.status)}
-                aria-pressed={active}
-                aria-label={active ? `${a.full} (on). Tap to move back to review` : a.full}
-                title={active ? `${a.full}: on. Tap to move back to review` : a.full}
-                className={`${ICON_BTN} cursor-pointer ${
-                  active
-                    ? a.status === 'skipped'
-                      ? 'border-white/25 bg-white/15 text-white/85'
-                      : 'border-brand-400/45 bg-brand-500/20 text-brand-300'
-                    : 'border-white/10 text-white/45 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <Icon size={14} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        </span>
+        <ChevronDown size={16} className={`shrink-0 text-white/35 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+      </button>
 
       {expanded && (
         <div className="flex flex-col gap-2.5 border-t border-white/8 px-3 pb-3 pt-2.5">
+          {/* What to do with it, in words. Tapping the one that is on moves it back to review. */}
+          <div className="grid grid-cols-2 gap-2">
+            {link ? (
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-400/35 bg-brand-500/15 text-[14px] font-semibold text-brand-300 hover:bg-brand-500/25"
+              >
+                <ExternalLink size={15} /> Open listing
+              </a>
+            ) : (
+              <span className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/8 text-[14px] text-white/40">
+                <Link2Off size={15} /> No link saved
+              </span>
+            )}
+            {ACTIONS.map((a) => {
+              const active = item.status === a.status;
+              const Icon = a.icon;
+              return (
+                <button
+                  key={a.status}
+                  type="button"
+                  onClick={() => onStatus(active ? 'to-review' : a.status)}
+                  aria-pressed={active}
+                  className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-[14px] font-semibold transition-colors ${
+                    active ? 'border-brand-400/45 bg-brand-500/20 text-brand-300' : 'border-white/10 bg-white/[0.03] text-white/75 hover:text-white'
+                  }`}
+                >
+                  <Icon size={15} /> {active ? `${a.full} ✓` : a.full}
+                </button>
+              );
+            })}
+          </div>
           <div>
             <p className="text-[14px] font-semibold leading-snug text-white">{item.role || item.company}</p>
             <p className="mt-0.5 text-[13px] leading-snug text-white/55">

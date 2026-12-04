@@ -226,19 +226,21 @@ export default function ArenaHub({ state, updateState }: { state: OSState; updat
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        {/* Compact switcher + tabs below lg. */}
-        <div className="flex shrink-0 items-center gap-2 lg:hidden">
-          <div className="liquid-glass-panel flex flex-1 items-center gap-1 overflow-x-auto rounded-full px-1.5 py-1.5">
+        {/* Below lg: every tab with its name (seven bare icons were a memory
+            test), scrolling sideways without a visible scrollbar, then the room. */}
+        <div className="flex shrink-0 flex-col gap-2 lg:hidden">
+          <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5" style={{ scrollbarWidth: 'none' }}>
             {TABS.map((t) => (
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  tab === t.key ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white/85'
+                aria-current={tab === t.key ? 'page' : undefined}
+                className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold transition-all cursor-pointer ${
+                  tab === t.key ? 'border-white/25 bg-white/15 text-white' : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white'
                 }`}
               >
                 {t.icon}
-                <span className="hidden sm:inline">{t.label}</span>
+                {t.label}
               </button>
             ))}
           </div>
@@ -246,9 +248,10 @@ export default function ArenaHub({ state, updateState }: { state: OSState; updat
           <button
             onClick={() => setJoining(true)}
             aria-label={room ? 'Switch or join a room' : 'Start or join a room'}
-            className="shrink-0 rounded-full border border-white/12 bg-white/[0.05] px-3 py-2 font-mono text-[10px] tracking-[0.15em] text-brand-300 cursor-pointer"
+            className="flex min-h-10 items-center gap-2 self-start rounded-full border border-white/12 bg-white/[0.04] px-3.5 text-[13px] font-semibold text-white/70 cursor-pointer hover:text-white"
           >
-            {room?.code ?? '+ room'}
+            <Users size={14} className="text-brand-300" />
+            {room ? `Room: ${room.name}` : 'Start or join a room'}
           </button>
         </div>
 
