@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Link2, Unlink, AlertTriangle } from 'lucide-react';
+import { Link2, Unlink, AlertTriangle } from 'lucide-react';
 import { useKite } from './KiteContext';
 
 /** Connect / reconnect / disconnect Zerodha Kite. Lives inside Settings. */
@@ -12,14 +12,6 @@ export default function KiteSettings() {
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-mono font-extrabold text-white/40 uppercase tracking-[0.18em]">Zerodha Kite</span>
-        {connected && (
-          <span className="flex items-center gap-1 text-[10px] font-bold text-brand-400">
-            <Check size={11} /> Connected
-          </span>
-        )}
-      </div>
 
       {connected ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">

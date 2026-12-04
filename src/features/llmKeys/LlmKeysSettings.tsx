@@ -174,13 +174,9 @@ export default function LlmKeysSettings() {
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-mono font-extrabold text-white/40 uppercase tracking-[0.18em]">AI provider keys</span>
-      </div>
       <p className="text-[11px] leading-relaxed text-white/40">
-        What Jarvis's replies actually run on. Add more than one key per provider — free-tier accounts from
-        anywhere — and it automatically moves to the next one when the current key hits its limit, no redeploy.
-        Keys are stored under your own account, same as everything else in Ascend.
+        Jarvis's replies come from these AI services. Add more than one free key and Jarvis moves to the next one
+        when a key hits its daily limit. Keys are saved under your own account.
       </p>
 
       {grouped.map(
@@ -257,7 +253,7 @@ export default function LlmKeysSettings() {
       )}
       {keys.length === 0 && (
         <p className="py-2 text-center text-[11.5px] text-white/25">
-          No keys added yet — Jarvis is running on whatever's set in the deployment's environment variables.
+          No keys of your own yet. Jarvis uses the app's built-in ones.
         </p>
       )}
 

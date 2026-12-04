@@ -1,15 +1,10 @@
 import { useState } from 'react';
-import { X, Settings2, Lock, Volume2, Blocks, Bot, Palette, Plug, LifeBuoy, GripVertical, Eye, EyeOff, RotateCcw, ChevronUp, ChevronDown, ChevronRight, CalendarDays } from 'lucide-react';
+import { X, Settings2, Lock, Volume2, Blocks, Bot, Palette, Plug, LifeBuoy, GripVertical, Eye, EyeOff, RotateCcw, ChevronUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { OSState } from '../types';
 import SanctuaryBackgrounds from './SanctuaryBackgrounds';
 import { useDialog } from '../context/DialogContext';
 import { useJarvis } from '../features/jarvis/engine/JarvisProvider';
-import ObsidianSettings from '../features/obsidian/ObsidianSettings';
-import RemindersSettings from '../features/reminders/RemindersSettings';
-import TelegramAlertsSettings from '../features/telegram/TelegramAlertsSettings';
-import KiteSettings from '../features/kite/KiteSettings';
-import LlmKeysSettings from '../features/llmKeys/LlmKeysSettings';
-import GoogleSettings from '../features/google/GoogleSettings';
+import { ConnectionsPanel } from './settings/ConnectionsPanel';
 import type { FeaturesApi } from '../features/useFeatures';
 import { FEATURES, type FeatureModule } from '../features/registry';
 import { ELEVEN_PREFIX, ELEVEN_VOICES } from '../features/jarvis/voice/useVoice';
@@ -40,17 +35,17 @@ const GLASS_PRESETS: { label: string; value: number; recommended?: boolean }[] =
 ];
 
 const TABS: { id: SettingsTab; label: string; brief: string; icon: typeof Blocks }[] = [
-  { id: 'modules', label: 'Modules', brief: 'What appears in the app', icon: Blocks },
-  { id: 'jarvis', label: 'Jarvis', brief: 'Voice and behaviour', icon: Bot },
-  { id: 'appearance', label: 'Appearance', brief: 'Theme, glass, atmosphere', icon: Palette },
-  { id: 'connections', label: 'Connections', brief: 'Google, Obsidian, Zerodha', icon: Plug },
-  { id: 'data', label: 'Data', brief: 'Reset and recovery', icon: LifeBuoy },
+  { id: 'modules', label: 'Pages', brief: 'Which pages show, and their order', icon: Blocks },
+  { id: 'jarvis', label: 'Jarvis', brief: 'Voice and when it speaks', icon: Bot },
+  { id: 'appearance', label: 'Look', brief: 'Background and glass', icon: Palette },
+  { id: 'connections', label: 'Connections', brief: 'Telegram, Google and more', icon: Plug },
+  { id: 'data', label: 'Data', brief: 'Reset today', icon: LifeBuoy },
 ];
 
 /** Section heading used inside each settings tab. */
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-[10px] font-mono font-extrabold text-white/40 uppercase tracking-[0.18em]">{children}</span>
+    <span className="text-[14px] font-semibold text-white/60">{children}</span>
   );
 }
 
@@ -80,18 +75,18 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
   const hourLabel = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? 'am' : 'pm'}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" onClick={onClose}>
+    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/85 backdrop-blur-md sm:p-4" onClick={onClose}>
       <div
-        className="relative flex h-[85vh] max-h-[820px] w-full max-w-4xl flex-col liquid-glass-panel bg-surface/80 text-white rounded-[1.75rem] shadow-[0_30px_60px_rgba(0,0,0,0.8)] overflow-hidden"
+        className="relative flex h-dvh w-full max-w-4xl flex-col liquid-glass-panel bg-surface/95 text-white shadow-[0_30px_60px_rgba(0,0,0,0.8)] overflow-hidden sm:h-[85vh] sm:max-h-[820px] sm:rounded-[1.75rem] sm:bg-surface/80"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/8 shrink-0">
+        <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3 border-b border-white/8 shrink-0 sm:px-6 sm:pt-5">
           <div className="flex items-center gap-2.5">
             <Settings2 size={15} className="text-white/60" />
-            <span className="text-sm font-bold tracking-tight text-white">Settings</span>
+            <span className="text-[18px] font-bold tracking-tight text-white">Settings</span>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-2 rounded-full bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
-            <X size={15} />
+          <button onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
+            <X size={18} />
           </button>
         </div>
 
@@ -122,13 +117,13 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
           </nav>
 
           {/* Mobile section switcher */}
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex gap-1 overflow-x-auto border-b border-white/8 px-3 py-2 sm:hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex gap-1.5 overflow-x-auto border-b border-white/8 px-3 py-2.5 sm:hidden">
               {TABS.map(({ id, label }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                  className={`min-h-10 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors cursor-pointer ${
                     tab === id ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white/85'
                   }`}
                 >
@@ -137,12 +132,12 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
               ))}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-6 space-y-5">
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5 sm:p-6">
           {tab === 'modules' && (
           <section className="space-y-3">
             <div className="space-y-0.5">
-              <SectionTitle>Modules</SectionTitle>
-              <p className="text-[11px] text-white/35 leading-snug">Turn features on or off. Disabled modules vanish from the app; their data is kept and returns exactly as it was when re-enabled.</p>
+              <SectionTitle>Pages</SectionTitle>
+              <p className="text-[13px] text-white/50 leading-snug">Switch off what you do not use. Nothing is deleted: switch it back on and it is all still there.</p>
             </div>
             <div className="space-y-1.5">
               {features.toggleable.map((mod) => {
@@ -158,8 +153,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
                     >
                       <span className={on ? 'text-brand-300' : 'text-white/35'}><Icon size={16} /></span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[12px] font-bold text-white/85 leading-tight">{mod.label}</span>
-                        <span className="block text-[10.5px] text-white/35 truncate">{mod.description}</span>
+                        <span className="block text-[15px] font-semibold text-white/90 leading-tight">{mod.label}</span>
+                        <span className="block text-[13px] text-white/50 line-clamp-2">{mod.description}</span>
                       </span>
                       <ToggleTrack on={on} />
                     </button>
@@ -191,8 +186,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
             <div className="space-y-2 border-t border-white/8 pt-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
-                  <SectionTitle>Sidebar</SectionTitle>
-                  <p className="text-[11px] text-white/35 leading-snug">Reorder or hide entries. Hiding keeps the module on — it just leaves the rail.</p>
+                  <SectionTitle>Order</SectionTitle>
+                  <p className="text-[13px] text-white/50 leading-snug">The first pages here go on the phone bar. Hiding one keeps it on, out of the way in More.</p>
                 </div>
                 <button
                   onClick={features.resetNav}
@@ -254,14 +249,30 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
           {tab === 'jarvis' && (
           <section className="space-y-2">
             <SectionTitle>Jarvis</SectionTitle>
-            {/* Proactive greeting on login now lives on the main dashboard,
-                right by the orb it affects — see JarvisDashboard.tsx. */}
+            {/* Moved here from Home, which now keeps only what is used daily. */}
+            <button
+              onClick={() =>
+                updateState((s) => ({
+                  ...s,
+                  jarvisPrefs: { ...(s.jarvisPrefs ?? {}), greetOnLogin: !(s.jarvisPrefs?.greetOnLogin === true) },
+                }))
+              }
+              role="switch"
+              aria-checked={state.jarvisPrefs?.greetOnLogin === true}
+              className="flex w-full items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8 text-left transition-colors hover:border-white/20 cursor-pointer"
+            >
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-semibold text-white/90 leading-tight">Greet me when I open Ascend</span>
+                <span className="block text-[13px] text-white/50">Jarvis says hello and sums up your day. Off means it waits until you talk to it.</span>
+              </span>
+              <ToggleTrack on={state.jarvisPrefs?.greetOnLogin === true} />
+            </button>
 
             <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8 space-y-1.5">
               <div className="flex items-center gap-2">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[12px] font-bold text-white/85 leading-tight">Voice</span>
-                  <span className="block text-[10.5px] text-white/35">Pinned — Jarvis sounds the same every session.</span>
+                  <span className="block text-[15px] font-semibold text-white/90 leading-tight">Voice</span>
+                  <span className="block text-[13px] text-white/50">Pinned — Jarvis sounds the same every session.</span>
                 </span>
                 <select
                   value={voice.voiceURI ?? ''}
@@ -310,8 +321,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
               className="flex w-full items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8 text-left transition-colors hover:border-white/20 cursor-pointer"
             >
               <span className="flex-1 min-w-0">
-                <span className="block text-[12px] font-bold text-white/85 leading-tight">Speak up on its own</span>
-                <span className="block text-[10.5px] text-white/35">
+                <span className="block text-[15px] font-semibold text-white/90 leading-tight">Speak up on its own</span>
+                <span className="block text-[13px] text-white/50">
                   Reminders, insights and the login greeting read aloud. Off means Jarvis only speaks when you
                   talk to it.
                 </span>
@@ -321,8 +332,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
 
             <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8">
               <span className="flex-1 min-w-0">
-                <span className="block text-[12px] font-bold text-white/85 leading-tight">Insight hours</span>
-                <span className="block text-[10.5px] text-white/35">Proactive nudges stay silent outside this window.</span>
+                <span className="block text-[15px] font-semibold text-white/90 leading-tight">Insight hours</span>
+                <span className="block text-[13px] text-white/50">Proactive nudges stay silent outside this window.</span>
               </span>
               {(['start', 'end'] as const).map((edge) => (
                 <select
@@ -351,8 +362,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
             <div className="px-3.5 py-3 rounded-2xl bg-white/[0.03] border border-white/8 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[12px] font-bold text-white/85 leading-tight">Glass transparency</span>
-                  <span className="block text-[10.5px] text-white/35">Lower lets more of the atmosphere through every panel.</span>
+                  <span className="block text-[15px] font-semibold text-white/90 leading-tight">Glass transparency</span>
+                  <span className="block text-[13px] text-white/50">Lower lets more of the atmosphere through every panel.</span>
                 </span>
                 <span className="shrink-0 font-mono text-[11px] font-bold text-brand-300">{Math.round(glassOpacity * 100)}%</span>
               </div>
@@ -400,8 +411,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
             <div className="px-3.5 py-3 rounded-2xl bg-white/[0.03] border border-white/8 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[12px] font-bold text-white/85 leading-tight">Background blur</span>
-                  <span className="block text-[10.5px] text-white/35">How much the atmosphere is softened behind panels.</span>
+                  <span className="block text-[15px] font-semibold text-white/90 leading-tight">Background blur</span>
+                  <span className="block text-[13px] text-white/50">How much the atmosphere is softened behind panels.</span>
                 </span>
                 <span className="shrink-0 font-mono text-[11px] font-bold text-brand-300">{glassBlur}px</span>
               </div>
@@ -438,8 +449,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
               className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8 hover:bg-white/[0.06] hover:border-white/15 transition-all cursor-pointer text-left"
             >
               <span className="flex-1 min-w-0">
-                <span className="block text-[12px] font-bold text-white/85 leading-tight">Wish counter</span>
-                <span className="block text-[10.5px] text-white/35">Shows the wish count on the dashboard.</span>
+                <span className="block text-[15px] font-semibold text-white/90 leading-tight">Wish counter</span>
+                <span className="block text-[13px] text-white/50">Shows the wish count on the dashboard.</span>
               </span>
               <ToggleTrack on={showWishes} />
             </button>
@@ -451,8 +462,8 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
               className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/8 hover:bg-white/[0.06] hover:border-white/15 transition-all cursor-pointer text-left"
             >
               <span className="flex-1 min-w-0">
-                <span className="block text-[12px] font-bold text-white/85 leading-tight">Run setup again</span>
-                <span className="block text-[10.5px] text-white/35">
+                <span className="block text-[15px] font-semibold text-white/90 leading-tight">Run setup again</span>
+                <span className="block text-[13px] text-white/50">
                   Revisit your name, voice, interruptions and modules.
                 </span>
               </span>
@@ -462,39 +473,14 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
           )}
 
           {tab === 'connections' && (
-          <section className="space-y-4">
-            <div className="space-y-0.5">
-              <SectionTitle>Connections</SectionTitle>
-              <p className="text-[11px] text-white/35 leading-snug">External services Ascend can read from. Each is optional.</p>
-            </div>
-            <RemindersSettings />
-            <div className="border-t border-white/8 pt-4">
-              <TelegramAlertsSettings />
-            </div>
-            <div className="border-t border-white/8 pt-4 flex items-center gap-2 text-[11px] text-white/40">
-              <CalendarDays size={13} className="shrink-0 text-white/30" />
-              Manage your class schedule in the <span className="font-semibold text-white/60">Timetable</span> module (sidebar).
-            </div>
-            <div className="border-t border-white/8 pt-4">
-              <GoogleSettings />
-            </div>
-            <div className="border-t border-white/8 pt-4">
-              <ObsidianSettings />
-            </div>
-            <div className="border-t border-white/8 pt-4">
-              <KiteSettings />
-            </div>
-            <div className="border-t border-white/8 pt-4">
-              <LlmKeysSettings />
-            </div>
-          </section>
+          <ConnectionsPanel stocksOn={features.isEnabled('stocks')} />
           )}
 
           {tab === 'data' && (
           <section className="space-y-3">
             <div className="space-y-0.5">
               <SectionTitle>Data</SectionTitle>
-              <p className="text-[11px] text-white/35 leading-snug">Your XP, streak, and long-term history are never touched by the actions here.</p>
+              <p className="text-[13px] text-white/50 leading-snug">Your XP, streak and history are never touched here.</p>
             </div>
             <button
               onClick={async () => {

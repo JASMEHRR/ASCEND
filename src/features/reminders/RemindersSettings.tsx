@@ -7,9 +7,6 @@ export default function RemindersSettings() {
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-mono font-extrabold text-white/40 uppercase tracking-[0.18em]">Reminders</span>
-      </div>
       <button
         onClick={toggle}
         className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[12px] font-semibold text-white/70 hover:text-white transition-colors cursor-pointer"

@@ -217,7 +217,8 @@ export default function App() {
 
   // A page's "?" opens by itself on the first visit to that page (once per browser).
   useEffect(() => {
-    if (!setupDone || tourOpen) return;
+    // Not before the tour has run: it covers Home, and its first card would sit on top of this.
+    if (!setupDone || tourOpen || !tourSeen()) return;
     const key = `ascend_guide_seen_${view}`;
     if (readStore(key) === '1') return;
     writeStore(key, '1');

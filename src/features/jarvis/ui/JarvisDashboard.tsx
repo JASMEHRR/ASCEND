@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -168,22 +168,6 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
   // message. Closing a chat (or loading the app) returns to the home screen.
   const conversationStarted = activeChatId !== null;
 
-  // Off by default — Jarvis stays idle until spoken to, unless opted in here.
-  const greetOnLogin = state.jarvisPrefs?.greetOnLogin === true;
-  const toggleGreet = () =>
-    updateState((s) => ({
-      ...s,
-      jarvisPrefs: { ...(s.jarvisPrefs ?? {}), greetOnLogin: !(s.jarvisPrefs?.greetOnLogin === true) },
-    }));
-
-  const briefing = useMemo(() => {
-    const bits: string[] = [`Discipline ${score}/100`];
-    if (streak > 0) bits.push(`${streak}-day streak`);
-    if (state.primaryObjective && !state.primaryObjective.done) bits.push(`focus: ${state.primaryObjective.text}`);
-    if (openTasks) bits.push(`${openTasks} open task${openTasks === 1 ? '' : 's'}`);
-    return bits.join(' · ');
-  }, [score, streak, state.primaryObjective, openTasks]);
-
   const setFocus = async () => {
     const text = await prompt({ title: 'Set your focus', message: 'The one thing that matters most today.', placeholder: 'e.g. Ship the pitch deck' });
     if (text) updateState((p) => ({ ...p, primaryObjective: { text, done: false } }));
@@ -207,7 +191,7 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-  const orbSize = conversationStarted ? (narrow ? 62 : 88) : narrow ? 100 : 148;
+  const orbSize = conversationStarted ? (narrow ? 56 : 88) : narrow ? 76 : 148;
 
   /**
    * An expanded panel renders below the console, which on a short viewport is
@@ -242,30 +226,14 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
           </p>
           {!conversationStarted && (
             <>
-              <h2 className="mt-1.5 text-lg sm:text-3xl font-extrabold tracking-tight text-white">
+              <h2 className="mt-1.5 text-[22px] sm:text-3xl font-extrabold tracking-tight text-white">
                 {greeting()}, <span className="capitalize">{name}</span>.
               </h2>
-              <p className="mt-1 text-[12px] sm:text-[13px] text-white/45">{briefing}</p>
-              <button
-                onClick={toggleGreet}
-                role="switch"
-                aria-checked={greetOnLogin}
-                className="mx-auto mt-2.5 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[10.5px] text-white/45 transition-all hover:border-white/20 hover:text-white/75 cursor-pointer"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`relative h-[16px] w-[28px] shrink-0 rounded-full border transition-colors ${
-                    greetOnLogin ? 'border-brand-400/50 bg-brand-500/30' : 'border-white/12 bg-white/8'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1/2 h-[11px] w-[11px] -translate-y-1/2 rounded-full bg-white shadow transition-all ${
-                      greetOnLogin ? 'left-[14px]' : 'left-[2px]'
-                    }`}
-                  />
-                </span>
-                Greet me on login
-              </button>
+              {/* Only the day's focus here: the numbers are in the row below, so
+                  repeating them (the old "Discipline 0/100" line) was noise. */}
+              {state.primaryObjective && !state.primaryObjective.done && (
+                <p className="mt-1 text-[14px] text-white/60">Focus: {state.primaryObjective.text}</p>
+              )}
             </>
           )}
         </div>
@@ -275,22 +243,13 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
           opens the matching panel for detail. Hidden once a conversation is
           underway (and reappears if it idle-resets back to this state). */}
       {!conversationStarted && (
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <StatCard icon={<Zap size={13} />} label="Discipline" value={`${score}`} sub="/100" tint="text-white" onClick={() => togglePanel('vitals')} />
-          <StatCard icon={<Flame size={13} />} label="Streak" value={`${streak}`} sub="days" tint="text-amber-400" onClick={() => togglePanel('vitals')} />
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          <StatCard label="Score" value={`${score}`} tint="text-white" onClick={() => togglePanel('vitals')} />
+          <StatCard label="Streak" value={`${streak}d`} tint="text-amber-400" onClick={() => togglePanel('vitals')} />
+          <StatCard label="Tasks" value={`${openTasks}`} tint="text-brand-400" onClick={() => togglePanel('focus')} />
           <StatCard
-            icon={<ListChecks size={13} />}
-            label="Tasks"
-            value={`${openTasks}`}
-            sub="open"
-            tint="text-brand-400"
-            onClick={() => togglePanel('focus')}
-          />
-          <StatCard
-            icon={<Repeat size={13} />}
             label="Habits"
-            value={arenaProgress ? `${arenaProgress.done}/${arenaProgress.total}` : '—'}
-            sub="today"
+            value={arenaProgress ? `${arenaProgress.done}/${arenaProgress.total}` : '0'}
             tint="text-sky-400"
             onClick={() => togglePanel('rituals')}
           />
@@ -304,7 +263,7 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
           className="liquid-glass-panel mt-3 flex items-center gap-2.5 rounded-2xl border border-white/8 px-4 py-2.5 text-left transition-all hover:border-white/20 cursor-pointer"
         >
           <CalendarDays size={15} className="shrink-0 text-brand-400" />
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-white/75">
+          <span className="min-w-0 flex-1 truncate text-[14px] text-white/75">
             <span className="font-bold text-white">{upNext.lesson.subject || '(untitled)'}</span> — {upNext.label}
             {upNext.lesson.room ? ` · ${upNext.lesson.room}` : ''}
           </span>
@@ -328,7 +287,7 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
               <button
                 key={s}
                 onClick={() => sendMessage(s)}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-white/60 transition-colors hover:border-brand-400/40 hover:text-white cursor-pointer"
+                className="min-h-9 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-white/70 transition-colors hover:border-brand-400/40 hover:text-white cursor-pointer"
               >
                 {s}
               </button>
@@ -501,36 +460,27 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
         )}
       </AnimatePresence>
 
-      {/* Mobile dock: the rail is hidden below lg, so the strip stays as the fallback. */}
-      <div className="mt-3 flex shrink-0 items-center justify-center gap-1.5 pb-1 lg:hidden">
-        <div className="liquid-glass-panel flex items-center gap-1 rounded-full px-1.5 py-1.5 overflow-x-auto">
-          {DOCK.map(({ id, label, icon: Icon }) => {
+      {/* Phone and tablet: the side rail is hidden below lg. The stat row above
+          already opens Score, Tasks and Habits, pages are one tap away in the
+          bar, and Settings lives in More, so only Reminders and Chats stay
+          here, with their names. */}
+      <div className="mt-3 flex shrink-0 items-center justify-center gap-2 pb-1 lg:hidden">
+          {DOCK.filter((d) => d.id === 'reminders' || d.id === 'chats').map(({ id, label, icon: Icon }) => {
             const active = openPanel === id;
             return (
               <button
                 key={id}
                 onClick={() => togglePanel(id)}
                 aria-expanded={active}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  active ? 'bg-white/15 text-white' : 'text-white/45 hover:bg-white/[0.07] hover:text-white/85'
+                className={`liquid-glass-panel flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold transition-all cursor-pointer ${
+                  active ? 'border-white/25 bg-white/15 text-white' : 'border-white/10 text-white/65 hover:text-white'
                 }`}
               >
-                <Icon size={13} />
-                <span className="hidden sm:inline">{label}</span>
+                <Icon size={15} />
+                {label}
               </button>
             );
           })}
-          <span className="mx-0.5 h-5 w-px bg-white/10" />
-          <button
-            onClick={openSettings}
-            aria-label="Customize widgets & settings"
-            title="Customize widgets & settings"
-            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-white/45 hover:bg-white/[0.07] hover:text-white/85 transition-all cursor-pointer"
-          >
-            <Sliders size={13} />
-            <span className="hidden sm:inline">Customize</span>
-          </button>
-        </div>
       </div>
       </div>
 
@@ -627,33 +577,14 @@ export default function JarvisDashboard({ state, updateState, setView, openSetti
 }
 
 /** A tappable stat card on the idle home screen — glanceable, opens the matching panel for detail. */
-function StatCard({
-  icon,
-  label,
-  value,
-  sub,
-  tint,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  sub: string;
-  tint: string;
-  onClick: () => void;
-}) {
+function StatCard({ label, value, tint, onClick }: { label: string; value: string; tint: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="liquid-glass-panel flex flex-col items-start gap-1 rounded-2xl border border-white/8 px-3.5 py-3 text-left transition-all hover:border-white/20 hover:bg-white/[0.06] cursor-pointer"
+      className="liquid-glass-panel flex min-w-0 flex-col items-center gap-0.5 rounded-2xl border border-white/8 px-2 py-3 text-center transition-all hover:border-white/20 hover:bg-white/[0.06] cursor-pointer"
     >
-      <p className="flex items-center gap-1.5 text-[9.5px] font-mono font-bold uppercase tracking-widest text-white/40">
-        {icon} {label}
-      </p>
-      <p className={`text-xl font-extrabold ${tint}`}>
-        {value}
-        <span className="ml-1 text-[10.5px] font-normal text-white/35">{sub}</span>
-      </p>
+      <span className={`max-w-full truncate text-[20px] font-extrabold leading-tight sm:text-2xl ${tint}`}>{value}</span>
+      <span className="text-[12px] font-medium text-white/55">{label}</span>
     </button>
   );
 }

@@ -75,9 +75,8 @@ export default function TelegramAlertsSettings() {
 
   return (
     <section className="space-y-2.5">
-      <span className="text-[10px] font-mono font-extrabold text-white/40 uppercase tracking-[0.18em]">Telegram alerts</span>
-      <p className="text-[11px] leading-snug text-white/35">
-        What Jarvis texts you about without being asked. Class alerts and calendar events always come through.
+      <p className="text-[13px] leading-snug text-white/55">
+        Pick what Jarvis texts you about on its own. Class alerts and calendar events always come through.
       </p>
 
       {!prefs ? (

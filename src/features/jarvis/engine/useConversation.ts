@@ -36,7 +36,7 @@ function spokenOf(plan: Pick<JarvisResponse, 'reply' | 'speak'>): string {
 const GREETING: JarvisMessage = {
   role: 'assistant',
   content:
-    "JARVIS online. I can see your day, your pipeline, and every module — ask how you're doing, or give me something to run. Try “plan my day” or “log 2 glasses of water and add a task to call the bank.”",
+    "Hi. Ask me anything, or tell me what to do. Try “plan my day”.",
 };
 
 interface ConversationDeps {
