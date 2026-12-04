@@ -1,6 +1,6 @@
 # Build state: Reels swipe v10 (keep / discard, answers under the reel, deadline decks)
 
-**Status: finished (4 Dec 2026); signed-in live check pending (Chrome disconnected).**
+**Status: finished (4 Dec 2026), checked live on his account. v11 (024f482) added swipe up = Implement, labels behind the card, Undo in the swipe top bar.**
 
 ## Goal (finish line)
 JasMehr, 4 Dec 2026: swipe left = keep, swipe right = discard. Under each reel: is it good, what is good about it, how to use it, should I do it now. Deadline reels (only active till a date) kept apart. Opening swipe first shows every type of reel to pick from.
@@ -21,7 +21,7 @@ Done means, checked at phone width on the preview page and live on his account:
 6. Live check on his account; report. **done, partly unverified**: new ReelsHub chunk confirmed live (Ending soon, Already ended, left to keep, reelPrefs present); owner rule allows reelPrefs writes. A signed-in keep/discard on his account was not run: Claude in Chrome disconnected. Every interaction was verified on the dev preview page at 375x812 and 375x667.
 
 ## Now
-Nothing in progress. Finished 4 Dec 2026, apart from the signed-in live check above.
+Nothing in progress. v11 checked live on his account in Chrome (4 Dec 2026): keep + Undo and discard + Undo both restore his data (verified via REST). Implement was checked on the preview page only, so no test task reached Muse.
 
 ## Blocked (needs JasMehr)
 Nothing.
