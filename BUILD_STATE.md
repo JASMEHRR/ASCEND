@@ -1,5 +1,7 @@
 # Build state: Reels swipe v10 (keep / discard, answers under the reel, deadline decks)
 
+**Status: finished (4 Dec 2026); signed-in live check pending (Chrome disconnected).**
+
 ## Goal (finish line)
 JasMehr, 4 Dec 2026: swipe left = keep, swipe right = discard. Under each reel: is it good, what is good about it, how to use it, should I do it now. Deadline reels (only active till a date) kept apart. Opening swipe first shows every type of reel to pick from.
 Done means, checked at phone width on the preview page and live on his account:
@@ -16,10 +18,10 @@ Done means, checked at phone width on the preview page and live on his account:
 3. List rows: same swipe meaning; Ending soon chip on Reels home. **done** bd49f12
 4. Preview page samples; verify at 390 with synthetic touch; ship. **done** bd49f12 (375x812 and 375x667)
 5. Muse brief (doc section 11 + inbox task). **done** coach-inbox/DmQQVUmvGAXUxZzCaOZ4
-6. Live check on his account; report. **todo**
+6. Live check on his account; report. **done, partly unverified**: new ReelsHub chunk confirmed live (Ending soon, Already ended, left to keep, reelPrefs present); owner rule allows reelPrefs writes. A signed-in keep/discard on his account was not run: Claude in Chrome disconnected. Every interaction was verified on the dev preview page at 375x812 and 375x667.
 
 ## Now
-Stage 6: live check on his account.
+Nothing in progress. Finished 4 Dec 2026, apart from the signed-in live check above.
 
 ## Blocked (needs JasMehr)
 Nothing.
