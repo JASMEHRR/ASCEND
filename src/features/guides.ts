@@ -113,7 +113,7 @@ export const GUIDES: Record<FeatureId, PageGuide> = {
     what: 'Every reel you send Muse, checked and sorted.',
     steps: [
       'Tap a tile to see that group of reels.',
-      'Swipe review: one reel at a time. Swipe left for the next, right to go back.',
+      'Swipe review: one reel at a time. Swipe left to keep, right to discard, up to implement. Tap ▶ to play the reel here.',
       'The tag on each reel is Muse\'s call: Do ASAP, Worth it, or Crap.',
     ],
     source: 'Muse writes these after you share a reel with it.',

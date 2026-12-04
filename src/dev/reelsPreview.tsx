@@ -69,6 +69,15 @@ function Preview() {
         loadError={null}
         setArchived={async (id, archived) => patch(id, (r) => ({ ...r, archived }))}
         remove={async (id) => patch(id, () => null)}
+        // Implement: the task id is the reel's, and Undo just forgets it.
+        implement={async (r) => {
+          (window as unknown as { __impl: string[] }).__impl = [...((window as unknown as { __impl?: string[] }).__impl ?? []), r.id];
+          return `task-${r.id}`;
+        }}
+        cancelImplement={async (taskId) => {
+          const w = window as unknown as { __impl?: string[] };
+          w.__impl = (w.__impl ?? []).filter((id) => `task-${id}` !== taskId);
+        }}
         kept={kept}
         setKept={async (ids, on) =>
           setKeptIds((prev) => {

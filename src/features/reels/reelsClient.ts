@@ -36,8 +36,9 @@ export async function requestReeval(uid: string, id: string): Promise<void> {
  * "Implement": a task in Muse's inbox (users/{uid}/coach-inbox, same shape as
  * Jarvis's mirror) asking Muse to do what the reel shows. Muse closes it.
  */
-export async function sendImplementTask(uid: string, reelId: string, text: string): Promise<void> {
-  await addDoc(collection(db, 'users', uid, 'coach-inbox'), {
+/** Returns the task's id, so Undo can take it back. */
+export async function sendImplementTask(uid: string, reelId: string, text: string): Promise<string> {
+  const ref = await addDoc(collection(db, 'users', uid, 'coach-inbox'), {
     text,
     task: 'Implement what this reel shows for JasMehr, safely, then report back.',
     kind: 'implement-reel',
@@ -46,6 +47,12 @@ export async function sendImplementTask(uid: string, reelId: string, text: strin
     status: 'pending',
     createdAt: serverTimestamp(),
   });
+  return ref.id;
+}
+
+/** Undo for Implement: deletes the task from Muse's inbox, so the reel goes back to where it was. */
+export async function cancelImplementTask(uid: string, taskId: string): Promise<void> {
+  await deleteDoc(doc(db, 'users', uid, 'coach-inbox', taskId));
 }
 
 export interface ImplementState {

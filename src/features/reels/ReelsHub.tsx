@@ -51,6 +51,7 @@ import {
   ensurePurpose,
   renameCategory,
   requestReeval,
+  cancelImplementTask,
   sendImplementTask,
   subscribeImplemented,
   type ImplementState,
@@ -152,6 +153,7 @@ export default function ReelsHub() {
       remove={(id) => (uid ? deleteReel(uid, id) : noUser())}
       reeval={(id) => (uid ? requestReeval(uid, id) : noUser())}
       implement={(r) => (uid ? sendImplementTask(uid, r.id, implementTask(r)) : noUser())}
+      cancelImplement={(taskId) => (uid ? cancelImplementTask(uid, taskId) : noUser())}
       implementedMap={implementedMap}
       kept={kept}
       setKept={(ids, on) => (uid ? setKept(uid, ids, on) : noUser())}
@@ -220,6 +222,7 @@ export function ReelsView({
   remove,
   reeval,
   implement,
+  cancelImplement,
   implementedMap = NO_IMPLEMENTED,
   kept = NO_KEPT,
   setKept: writeKept,
@@ -234,8 +237,10 @@ export function ReelsView({
   remove: (id: string) => Promise<void>;
   /** "Not BS — re-evaluate". */
   reeval?: (id: string) => Promise<void>;
-  /** "Implement": asks Muse to do what the reel shows. */
-  implement?: (r: Reel) => Promise<void>;
+  /** "Implement": asks Muse to do what the reel shows. Resolves to the task's id. */
+  implement?: (r: Reel) => Promise<string>;
+  /** Undo for Implement: takes the task back out of Muse's inbox. */
+  cancelImplement?: (taskId: string) => Promise<void>;
   /** Reels already sent with Implement (from Muse's inbox). */
   implementedMap?: Map<string, ImplementState>;
   /** Reels swiped left (kept); they leave Swipe Review's decks. */
@@ -424,19 +429,28 @@ export function ReelsView({
     moveOff(r);
     setArchived(r.id, false).catch(fail('restore'));
   };
-  // Implement: the reel moves to the Implemented tab and the next one opens.
+  // Implement (or swipe up): the reel moves to the Implemented tab, the next
+  // one opens, and Undo takes the task back out of Muse's inbox.
   const doImplement = (r: Reel) => {
     if (!implement || implementedIds.has(r.id)) return;
     moveOff(r);
     setPendingImpl((prev) => new Set(prev).add(r.id));
+    const unpend = () =>
+      setPendingImpl((prev) => {
+        const next = new Set(prev);
+        next.delete(r.id);
+        return next;
+      });
     implement(r).then(
-      () => toast.show({ kind: 'info', title: 'Sent to Muse', message: `"${r.title}" moved to Implemented. Muse will report back.` }),
+      (taskId) => {
+        if (!cancelImplement) {
+          toast.show({ kind: 'info', title: 'Sent to Muse', message: `"${r.title}" moved to Implemented. Muse will report back.` });
+          return;
+        }
+        setUndo({ label: 'Sent to Muse:', strong: r.title, revert: () => cancelImplement(taskId).then(unpend) });
+      },
       (err) => {
-        setPendingImpl((prev) => {
-          const next = new Set(prev);
-          next.delete(r.id);
-          return next;
-        });
+        unpend();
         fail('send it to Muse')(err);
       },
     );
@@ -888,6 +902,9 @@ export function ReelsView({
           onClose={() => setSwipe(null)}
           onKeep={keep}
           onDiscard={discard}
+          onImplement={implement ? doImplement : undefined}
+          implemented={implementedIds}
+          undo={undo ? { label: undo.label.replace(/:$/, ''), run: undoLast } : null}
           onOpenFull={(r) => {
             setSwipe(null);
             openReel(r);
@@ -921,7 +938,9 @@ export function ReelsView({
         />
       )}
 
+      {/* While swiping, Undo lives in the swipe screen's top bar instead, off the reel. */}
       {undo &&
+        !swipe &&
         createPortal(
           <div
             role="status"
