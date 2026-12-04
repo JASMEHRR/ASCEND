@@ -79,7 +79,25 @@ export interface Reel {
    */
   reevalRequested: boolean;
   reevalRequestedAt: string | null;
+  /**
+   * The answers Swipe Review shows under the reel, written by Muse (brief
+   * section 11). Optional: until Muse fills them, the card falls back to the
+   * verdict, FOR YOU and next action.
+   * deadline: last day the reel's offer, opening or deal is live, as
+   * YYYY-MM-DD (IST); null when it is not time-limited or not known.
+   */
+  deadline: string | null;
+  /** One line: what is good about it (or, for a skip, why not). */
+  whyGood: string;
+  /** One line: how he could use it. */
+  howToUse: string;
+  /** Muse's "do it now?" call, with a short reason. */
+  doNow: DoNow | null;
+  doNowWhy: string;
 }
+
+export const DO_NOW = ['now', 'later', 'skip'] as const;
+export type DoNow = (typeof DO_NOW)[number];
 
 /**
  * Where a reel belongs; the Reels page can show one at a time. Work and

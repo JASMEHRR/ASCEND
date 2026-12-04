@@ -6,6 +6,10 @@
 import assert from 'node:assert/strict';
 import {
   quickCall,
+  deadlineFromText,
+  reelDeadline,
+  cardAnswers,
+  swipeDecks,
   firstSentences,
   implementTask,
   verdictGroups,
@@ -232,5 +236,62 @@ assert.equal(qc({ score: 6 }), 'worth');
 assert.equal(qc({ score: 3 }), 'crap');
 assert.equal(qc({ forYou: 'Yes, worth a try.' }), 'worth');
 assert.equal(qc({}), 'unrated');
+
+// Swipe v10: deadlines read from text only right after a deadline word.
+assert.equal(deadlineFromText('Fully funded, apply by 28 Feb 2027.', '2026-11-20T00:00:00Z'), '2027-02-28');
+assert.equal(deadlineFromText('Applications close on June 19th, so hurry', '2026-11-20T00:00:00Z'), '2027-06-19');
+assert.equal(deadlineFromText('⏰ Deadline: 28 February 2025, 17:00 Hrs', null), '2025-02-28');
+assert.equal(deadlineFromText('Last date: 4th dec #ad', '2026-11-25T10:00:00Z'), '2026-12-04');
+assert.equal(deadlineFromText('valid till 2026-12-31 only', null), '2026-12-31');
+assert.equal(deadlineFromText('Paid internship, applications close 3 Jan 2027.', null), '2027-01-03');
+assert.equal(deadlineFromText('Doors close Dec 20', '2026-11-30T00:00:00Z'), '2026-12-20');
+assert.equal(deadlineFromText('Reel by @x (shared 2025-03-01). Launched 3 Mar 2025.', null), null);
+assert.equal(deadlineFromText('He still 12 Jan works', null), null);
+const now = new Date('2026-12-04T12:00:00Z');
+const dl = (o: Record<string, unknown>) => reelDeadline(normalizeReel('d', o), now);
+assert.equal(dl({ deadline: '2026-12-04' })?.label, 'Ends today');
+assert.equal(dl({ deadline: '2026-12-05' })?.label, 'Ends tomorrow');
+assert.equal(dl({ deadline: '2026-12-07' })?.daysLeft, 3);
+assert.equal(dl({ deadline: '2026-12-01' })?.ended, true);
+assert.equal(dl({ deadline: '2026-12-07', oneLine: 'apply by 1 Jan 2030' })?.from, 'muse');
+assert.equal(dl({ oneLine: 'Registration closes 13 Jan 2027' })?.day, '2027-01-13');
+assert.equal(dl({ oneLine: 'no dates here' }), null);
+assert.equal(normalizeReel('n', { deadline: 'soon' }).deadline, null);
+assert.equal(normalizeReel('n', { doNow: 'NOW' }).doNow, 'now');
+assert.equal(normalizeReel('n', { doNow: 'maybe' }).doNow, null);
+
+// Card answers: Muse's fields win, else FOR YOU / verdict / next action and the call.
+const ca = (o: Record<string, unknown>) => { const r = normalizeReel('c', o); return cardAnswers(r, reelDeadline(r, now)); };
+assert.deepEqual(ca({ score: 9, whyGood: 'Free and fast.', howToUse: 'Use it for Glood.', doNow: 'later', doNowWhy: 'After exams.' }), {
+  whyLabel: "What's good", why: 'Free and fast.', use: 'Use it for Glood.', now: { call: 'later', label: 'Later', reason: 'After exams.' },
+});
+const fy = ca({ score: 9, forYou: 'YES — saves you a paid tool. Second line.', nextAction: 'Install it. Then test.' });
+assert.equal(fy.why, 'Saves you a paid tool.');
+assert.equal(fy.use, 'Install it.');
+assert.equal(fy.now.label, 'Yes, now');
+assert.equal(ca({ score: 2, verdict: 'A funnel. Skip.' }).whyLabel, 'Why not');
+assert.equal(ca({ score: 2 }).now.call, 'no');
+assert.equal(ca({ score: 6, deadline: '2026-12-06' }).now.call, 'now');
+assert.equal(ca({ score: 9, deadline: '2026-11-01' }).now.label, 'Too late');
+assert.equal(ca({ score: 6 }).now.label, 'Later');
+
+// Decks: deadline reels sit apart; kept ones leave every deck but Kept.
+const pool = [
+  normalizeReel('a', { score: 9, bucket: 'Opportunities' }),
+  normalizeReel('b', { score: 6, bucket: 'Opportunities', deadline: '2026-12-10' }),
+  normalizeReel('c', { score: 6, bucket: 'Deals & Shopping', deadline: '2026-12-06' }),
+  normalizeReel('e', { score: 2, deadline: '2025-01-01' }),
+  normalizeReel('f', { score: 6 }),
+  normalizeReel('k', { score: 9 }),
+];
+const dk = swipeDecks(pool, new Set(['k']), now);
+const ids = (id: string) => dk.types.find((t) => t.id === id)!.reels.map((r) => r.id);
+assert.deepEqual(ids('ending'), ['c', 'b']);
+assert.deepEqual(ids('ended'), ['e']);
+assert.deepEqual(ids('asap'), ['a']);
+assert.deepEqual(ids('worth'), ['f']);
+assert.deepEqual(ids('all'), ['c', 'b', 'a', 'f', 'e']);
+assert.deepEqual(dk.kept.reels.map((r) => r.id), ['k']);
+assert.deepEqual(dk.groups.map((g) => [g.label, g.reels.length]), [['Opportunities', 2], ['Deals & Shopping', 1], ['Other', 2]]);
 
 console.log('reels logic: all passed');

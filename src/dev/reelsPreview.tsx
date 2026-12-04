@@ -46,15 +46,22 @@ const SAMPLE: Reel[] = [
     claims,
     igUrl: id === 'p6' ? 'https://www.instagram.com/reel/DgPpZYGhchu/' : '',
     status: 'ready',
+    nextAction: `Try ${id} on one small project this week. Then decide.`,
+    // p2 has Muse's answers and a live deadline; p4 a deadline in its text; p5 an ended one.
+    ...(id === 'p2' ? { deadline: '2026-12-09', whyGood: 'Fully funded, 6 days in Tokyo.', howToUse: 'Apply with the Glood case study.', doNow: 'now', doNowWhy: 'Closes in a few days.' } : {}),
+    ...(id === 'p4' ? { oneLine: 'Paid internship, applications close 3 Jan 2027.' } : {}),
+    ...(id === 'p5' ? { deadline: '2025-02-28' } : {}),
   }),
 );
 
 function Preview() {
   const [items, setItems] = useState<Reel[]>(SAMPLE);
+  const [kept, setKeptIds] = useState<Set<string>>(() => new Set());
   const patch = (id: string, f: (r: Reel) => Reel | null) =>
     setItems((list) => list.flatMap((r) => (r.id === id ? (f(r) ? [f(r) as Reel] : []) : [r])));
   // Exposed so a test can read what the page "wrote".
-  (window as unknown as { __reels: Reel[] }).__reels = items;
+  (window as unknown as { __reels: Reel[]; __kept: string[] }).__reels = items;
+  (window as unknown as { __kept: string[] }).__kept = [...kept];
   return (
     <div className="min-h-dvh bg-app p-4 text-white">
       <ReelsView
@@ -62,6 +69,14 @@ function Preview() {
         loadError={null}
         setArchived={async (id, archived) => patch(id, (r) => ({ ...r, archived }))}
         remove={async (id) => patch(id, () => null)}
+        kept={kept}
+        setKept={async (ids, on) =>
+          setKeptIds((prev) => {
+            const next = new Set(prev);
+            for (const id of ids) (on ? next.add(id) : next.delete(id));
+            return next;
+          })
+        }
       />
     </div>
   );

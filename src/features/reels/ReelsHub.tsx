@@ -7,9 +7,10 @@
  * in a side pane (stacked video-first on a phone) with its review under it.
  * Search and tags always work across every division.
  *
- * Swipe a card left to archive it (Undo bar), right to delete it (asks
- * first); the opened reel has the same two as buttons for desktop. Archived
- * reels leave every count and view and collect under Archived.
+ * Swipe a card left to keep it, right to discard it (archived, Undo bar),
+ * the same as Swipe Review; in Archived, left restores and right deletes for
+ * good (asks first). The opened reel has Archive and Remove as buttons for
+ * desktop. Archived reels leave every count and view and collect under Archived.
  *
  * Muse writes the reviews; this page reads them live and may only flip
  * `archived` or delete a reel. It is owner-only:
@@ -57,12 +58,14 @@ import {
   setDivisionSide,
   setReelArchived,
   setReelsInCategory,
+  setKept,
   subscribeCategories,
   subscribeDivisionSides,
+  subscribeKept,
   subscribeReels,
 } from './reelsClient';
 import { CategorySheet, ManageCategories, SIDE_LABEL, SideBadge, SideSwitch } from './ReelCategories';
-import { SwipeReview } from './SwipeReview';
+import { SwipeReview, type SwipeRun } from './SwipeReview';
 import {
   TABS,
   countTabs,
@@ -87,6 +90,7 @@ import {
   safeLink,
   scoreTone,
   sortReels,
+  swipeDecks,
   topTags,
   type ReelGroup,
   type ScoreTone,
@@ -118,6 +122,8 @@ export default function ReelsHub() {
   const [sides, setSides] = useState<DivisionSides>({});
   const [implementedMap, setImplementedMap] = useState<Map<string, ImplementState>>(NO_IMPLEMENTED);
   useEffect(() => (uid ? subscribeImplemented(uid, setImplementedMap) : undefined), [uid]);
+  const [kept, setKeptIds] = useState<Set<string>>(NO_KEPT);
+  useEffect(() => (uid ? subscribeKept(uid, setKeptIds) : undefined), [uid]);
   useEffect(() => {
     if (!uid) return;
     const offCats = subscribeCategories(uid, setCats, () => undefined);
@@ -147,6 +153,8 @@ export default function ReelsHub() {
       reeval={(id) => (uid ? requestReeval(uid, id) : noUser())}
       implement={(r) => (uid ? sendImplementTask(uid, r.id, implementTask(r)) : noUser())}
       implementedMap={implementedMap}
+      kept={kept}
+      setKept={(ids, on) => (uid ? setKept(uid, ids, on) : noUser())}
       cats={cats ?? []}
       catsReady={cats !== null}
       divisionSides={sides}
@@ -169,6 +177,7 @@ export interface CategoryApi {
 type ViewId = TabId | 'home' | 'archived' | 'reeval' | 'implemented' | 'claude-unsorted' | `cat:${string}`;
 
 const NO_IMPLEMENTED = new Map<string, ImplementState>();
+const NO_KEPT: Set<string> = new Set();
 
 const SIDE_KEY = 'ascend_reels_side';
 const readSide = (): SideFilter => {
@@ -212,6 +221,8 @@ export function ReelsView({
   reeval,
   implement,
   implementedMap = NO_IMPLEMENTED,
+  kept = NO_KEPT,
+  setKept: writeKept,
   cats = [],
   catsReady = false,
   divisionSides = {},
@@ -227,6 +238,9 @@ export function ReelsView({
   implement?: (r: Reel) => Promise<void>;
   /** Reels already sent with Implement (from Muse's inbox). */
   implementedMap?: Map<string, ImplementState>;
+  /** Reels swiped left (kept); they leave Swipe Review's decks. */
+  kept?: Set<string>;
+  setKept?: (ids: string[], on: boolean) => Promise<void>;
   cats?: ReelCategory[];
   /** True once the categories listener has answered (so missing means missing). */
   catsReady?: boolean;
@@ -352,14 +366,14 @@ export function ReelsView({
   const flat = useMemo(() => [...new Map(groups.flatMap((g) => g.reels).map((r) => [r.id, r])).values()], [groups]);
   const index = selected ? flat.findIndex((r) => r.id === selected.id) : -1;
 
-  // Swipe Review: the queue is the ids of a list at the moment it opens; each
-  // render maps them to the live reels, so archived or deleted ones drop out.
-  const [swipeIds, setSwipeIds] = useState<string[] | null>(null);
-  const swipeQueue = useMemo(() => {
-    if (!swipeIds) return [];
-    const byId = new Map((items ?? []).map((r) => [r.id, r]));
-    return swipeIds.map((id) => byId.get(id)).filter((r): r is Reel => !!r && (inArchive || !r.archived));
-  }, [swipeIds, items, inArchive]);
+  // Swipe Review: opens on the picker of decks, or straight into a list's reels.
+  // A deck's ids are frozen when it starts; the swipe screen maps them to the
+  // live reels, so discarded (archived) ones drop out.
+  const [swipe, setSwipe] = useState<{ initial: SwipeRun | null } | null>(null);
+  const byId = useMemo(() => new Map((items ?? []).map((r) => [r.id, r])), [items]);
+  // From All: every reel, Claude & Coding included (the All tiles leave those to the Claude lane).
+  const decks = useMemo(() => swipeDecks(side === 'all' ? live : all, kept), [side, live, all, kept]);
+  const endingDeck = decks.types.find((d) => d.id === 'ending');
   const step = (by: -1 | 1) => {
     const next = index >= 0 ? flat[index + by] : undefined;
     if (next) setSelectedId(next.id);
@@ -386,14 +400,26 @@ export function ReelsView({
   const fail = (what: string) => (err: unknown) =>
     toast.show({ kind: 'warning', title: `Couldn't ${what}`, message: (err as Error).message || 'Try again in a moment.' });
 
-  const archive = (r: Reel) => {
+  const archive = (r: Reel, label = 'Archived') => {
     moveOff(r);
-    setUndo({ label: 'Archived', strong: r.title, revert: () => setArchived(r.id, false) });
+    setUndo({ label, strong: r.title, revert: () => setArchived(r.id, false) });
     setArchived(r.id, true).catch((err) => {
       setUndo(null);
       fail('archive')(err);
     });
   };
+  /** Swipe left: kept. It stays in the library and leaves Swipe Review's decks. */
+  const keep = (r: Reel) => {
+    // Already kept: nothing to write, and no Undo that would un-keep it.
+    if (!writeKept || kept.has(r.id)) return;
+    setUndo({ label: 'Kept', strong: r.title, revert: () => writeKept([r.id], false) });
+    writeKept([r.id], true).catch((err) => {
+      setUndo(null);
+      fail('keep it')(err);
+    });
+  };
+  /** Swipe right: discarded, which is archived (Undo, or restore from Archived). */
+  const discard = (r: Reel) => archive(r, 'Discarded');
   const restore = (r: Reel) => {
     moveOff(r);
     setArchived(r.id, false).catch(fail('restore'));
@@ -516,7 +542,7 @@ export function ReelsView({
 
   // Desktop keys while a reel is open: ← → move, Backspace/Delete remove (asks), A archive, Esc back.
   useEffect(() => {
-    if (!selected || confirmDelete || sheetFor || showManage || swipeIds) return;
+    if (!selected || confirmDelete || sheetFor || showManage || swipe) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -590,8 +616,7 @@ export function ReelsView({
         {items && items.length > 0 && (view !== 'home' || querying ? flat.length > 0 : all.length > 0) && (
           <button
             onClick={() =>
-              // From home on All: every reel, Claude & Coding included (the All tiles leave those to the Claude lane).
-              setSwipeIds((view === 'home' && !querying ? sortReels(side === 'all' ? live : all, 'newest') : flat).map((r) => r.id))
+              setSwipe({ initial: view === 'home' && !querying ? null : { title: heading ?? 'This list', ids: flat.map((r) => r.id) } })
             }
             className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-brand-400/40 bg-brand-500/15 px-4 py-2 text-[13px] font-bold text-brand-300 hover:bg-brand-500/25"
           >
@@ -695,6 +720,14 @@ export function ReelsView({
               <SpecialTile label="⭐ Top rated" count={counts.top} onClick={() => open('top')} />
               <SpecialTile label="🚩 BS" count={counts.bs} danger onClick={() => open('bs')} />
               <SpecialTile label="⚡ Implemented" count={implementedList.length} onClick={() => open('implemented')} />
+              {endingDeck && endingDeck.reels.length > 0 && (
+                <SpecialTile
+                  label="⏰ Ending soon"
+                  count={endingDeck.reels.length}
+                  danger
+                  onClick={() => setSwipe({ initial: { title: endingDeck.label, ids: endingDeck.reels.map((r) => r.id) } })}
+                />
+              )}
             </div>
             {catApi && (
               <div className="-mb-1 flex justify-end px-1">
@@ -772,10 +805,10 @@ export function ReelsView({
             >
               <Archive size={14} /> Archived <span className="font-mono text-[12px] text-white/40">{archivedList.length}</span>
             </button>
-            <p className="px-1 text-[12px] text-white/35">On a phone: swipe a reel left to archive it, right to delete it.</p>
+            <p className="px-1 text-[13px] text-white/45">Everywhere in Reels: swipe left to keep, right to discard.</p>
           </>
         ) : resultCount === 0 ? (
-          <Message>{inArchive && !querying ? 'Nothing archived. Swipe a reel left to archive it.' : 'Nothing here matches.'}</Message>
+          <Message>{inArchive && !querying ? 'Nothing archived. Swipe a reel right to discard it.' : 'Nothing here matches.'}</Message>
         ) : (
           groups.map((g) => (
             <section key={g.id ?? (g.name || 'flat')} className="flex flex-col gap-1.5">
@@ -809,9 +842,11 @@ export function ReelsView({
               {g.reels.map((r) => (
                 <SwipeRow
                   key={r.id}
-                  leftLabel={r.archived ? 'Restore' : 'Archive'}
-                  onSwipeLeft={() => (r.archived ? restore(r) : archive(r))}
-                  onSwipeRight={() => setConfirmDelete(r)}
+                  // Same as Swipe Review: left keeps, right discards. Archived reels: left restores, right deletes for good.
+                  left={r.archived ? { label: 'Restore', tone: 'keep' } : { label: kept.has(r.id) ? 'Kept' : 'Keep', tone: 'keep' }}
+                  right={r.archived ? { label: 'Delete', tone: 'danger' } : { label: 'Discard', tone: 'danger' }}
+                  onSwipeLeft={() => (r.archived ? restore(r) : keep(r))}
+                  onSwipeRight={() => (r.archived ? setConfirmDelete(r) : discard(r))}
                 >
                   <ReelRow reel={r} cats={catsOf(r.id)} selected={r.id === selectedId} onSelect={() => openReel(r)} activeTag={tag} onTag={pickTag} />
                 </SwipeRow>
@@ -844,15 +879,17 @@ export function ReelsView({
         />
       )}
 
-      {swipeIds && (
+      {swipe && (
         <SwipeReview
-          reels={swipeQueue}
+          decks={decks}
+          byId={byId}
+          initial={swipe.initial}
           paused={!!confirmDelete}
-          onClose={() => setSwipeIds(null)}
-          onArchive={(r) => (r.archived ? restore(r) : archive(r))}
-          onRemove={(r) => setConfirmDelete(r)}
+          onClose={() => setSwipe(null)}
+          onKeep={keep}
+          onDiscard={discard}
           onOpenFull={(r) => {
-            setSwipeIds(null);
+            setSwipe(null);
             openReel(r);
           }}
         />
@@ -947,19 +984,22 @@ export function ReelsView({
 }
 
 /**
- * Touch swipe on a card: left past SWIPE_PX archives (or restores, in
- * Archived), right asks to delete. Only touch and pen drag; a mouse clicks as
- * normal, and desktop uses the buttons in the opened reel. A mostly vertical
- * move is left to the page scroll.
+ * Touch swipe on a card, the same meaning as Swipe Review: left past SWIPE_PX
+ * keeps (or restores, in Archived), right discards (or, in Archived, asks to
+ * delete for good). Only touch and pen drag; a mouse clicks as normal, and
+ * desktop uses the buttons in the opened reel. A mostly vertical move is left
+ * to the page scroll.
  */
 function SwipeRow({
   children,
-  leftLabel,
+  left,
+  right,
   onSwipeLeft,
   onSwipeRight,
 }: {
   children: ReactNode;
-  leftLabel: string;
+  left: { label: string; tone: 'keep' | 'danger' };
+  right: { label: string; tone: 'keep' | 'danger' };
   onSwipeLeft: () => void;
   onSwipeRight: () => void;
 }) {
@@ -1010,19 +1050,20 @@ function SwipeRow({
       {dx !== 0 && (
         <div
           aria-hidden
-          className={`absolute inset-0 flex items-center px-5 text-[13px] font-bold uppercase tracking-wide ${
+          className={`absolute inset-0 flex items-center px-5 text-[14px] font-bold uppercase tracking-wide ${
             dx > 0
               ? `justify-start ${past ? 'bg-red-500/35 text-red-100' : 'bg-red-500/15 text-red-300'}`
-              : `justify-end ${past ? 'bg-brand-500/35 text-white' : 'bg-brand-500/15 text-brand-300'}`
+              : `justify-end ${past ? 'bg-emerald-500/35 text-white' : 'bg-emerald-500/15 text-emerald-300'}`
           }`}
         >
+          {/* Dragging right uncovers the left edge (discard), dragging left the right edge (keep). */}
           {dx > 0 ? (
             <span className="flex items-center gap-1.5">
-              <Trash2 size={15} /> Delete
+              {right.tone === 'danger' && right.label === 'Delete' ? <Trash2 size={15} /> : <Archive size={15} />} {right.label}
             </span>
           ) : (
             <span className="flex items-center gap-1.5">
-              {leftLabel} <Archive size={15} />
+              {left.label} <Check size={15} />
             </span>
           )}
         </div>

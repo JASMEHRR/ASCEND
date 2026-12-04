@@ -5,10 +5,12 @@
  */
 import {
   CLAIM_STATUSES,
+  DO_NOW,
   REEL_BUCKETS,
   SIDES,
   type ClaimStatus,
   type DivisionSides,
+  type DoNow,
   type Reel,
   type ReelBucket,
   type ReelCategory,
@@ -87,8 +89,23 @@ export function normalizeReel(id: string, raw: Record<string, unknown>): Reel {
     archived: raw.archived === true,
     reevalRequested: raw.reevalRequested === true,
     reevalRequestedAt: isoOrNull(raw.reevalRequestedAt),
+    deadline: dayOrNull(raw.deadline),
+    whyGood: str(raw.whyGood),
+    howToUse: str(raw.howToUse),
+    doNow: DO_NOW.includes(str(raw.doNow).toLowerCase() as DoNow) ? (str(raw.doNow).toLowerCase() as DoNow) : null,
+    doNowWhy: str(raw.doNowWhy),
   };
 }
+
+/** A calendar day as YYYY-MM-DD: taken as written from a string, or the IST day of a Timestamp. */
+function dayOrNull(v: unknown): string | null {
+  if (typeof v === 'string') return /^\d{4}-\d{2}-\d{2}/.test(v.trim()) ? v.trim().slice(0, 10) : null;
+  const iso = isoOrNull(v);
+  return iso ? istDay(new Date(iso)) : null;
+}
+
+/** The IST calendar day of a moment, as YYYY-MM-DD. */
+export const istDay = (d: Date): string => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
 // --- Tabs ----------------------------------------------------------------------
 
@@ -472,3 +489,174 @@ export function quickCall(r: Pick<Reel, 'isBS' | 'forYou' | 'score'>): QuickCall
   return 'crap';
 }
 
+
+// --- Swipe Review v10: deadlines, the card's answers, decks -----------------------
+
+export interface ReelDeadline {
+  /** Last live day, YYYY-MM-DD. */
+  day: string;
+  /** Whole days from today (IST); negative once it has passed. */
+  daysLeft: number;
+  ended: boolean;
+  /** "Ends today", "3 days left · 7 Dec", "Ended 28 Feb 2025". */
+  label: string;
+  /** Muse wrote it, or it was read out of the reel's own text. */
+  from: 'muse' | 'text';
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+// A date only counts when a deadline word sits right before it, so "(shared 2025-03-01)" or a launch date is not one.
+const DEADLINE_WORD =
+  '\\b(?:deadline|apply\\s+(?:by|before)|register\\s+(?:by|before)|registrations?\\s+(?:close[sd]?|closing|ends?)|applications?\\s+(?:close[sd]?|closing|due|ends?)|submit\\s+(?:by|before)|closing|close[sd]?(?:\\s+on)?|ends?(?:\\s+on)?|ending|until|till|valid\\s+(?:till|until|through)|expires?(?:\\s+on)?|expiring|last\\s+(?:date|day)(?:\\s+to\\s+\\w+)?)';
+const DEADLINE_RE = new RegExp(
+  `${DEADLINE_WORD}[\\s:,\\-–—]*(?:on\\s+|is\\s+|the\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+${MON}(?:,?\\s+(\\d{4}))?|${MON}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?|(\\d{4})-(\\d{2})-(\\d{2}))`,
+  'i',
+);
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayNumber = (day: string) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / 86_400_000;
+
+/**
+ * Finds a deadline in free text: a deadline word followed by a date. A date
+ * without a year takes the year it was shared in, or the next one if that
+ * would put it before the share date. Returns YYYY-MM-DD or null.
+ */
+export function deadlineFromText(text: string, sharedAt: string | null): string | null {
+  const m = DEADLINE_RE.exec(text);
+  if (!m) return null;
+  let y: number | null;
+  let mo: number;
+  let d: number;
+  if (m[1]) {
+    d = +m[1];
+    mo = MONTHS.indexOf(m[2].toLowerCase().slice(0, 3));
+    y = m[3] ? +m[3] : null;
+  } else if (m[4]) {
+    mo = MONTHS.indexOf(m[4].toLowerCase().slice(0, 3));
+    d = +m[5];
+    y = m[6] ? +m[6] : null;
+  } else {
+    y = +m[7];
+    mo = +m[8] - 1;
+    d = +m[9];
+  }
+  if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+  if (y === null) {
+    const ref = sharedAt ? istDay(new Date(sharedAt)) : istDay(new Date());
+    y = +ref.slice(0, 4);
+    if (dayNumber(`${y}-${pad2(mo + 1)}-${pad2(d)}`) < dayNumber(ref)) y += 1;
+  }
+  return `${y}-${pad2(mo + 1)}-${pad2(d)}`;
+}
+
+const shortDay = (day: string, withYear: boolean) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+
+/** The reel's deadline: Muse's field first, else one read out of its text. Null when it has none. */
+export function reelDeadline(
+  r: Pick<Reel, 'deadline' | 'title' | 'oneLine' | 'whatItIs' | 'verdict' | 'nextAction' | 'forYou' | 'sharedAt'>,
+  now: Date = new Date(),
+): ReelDeadline | null {
+  const fromMuse = r.deadline;
+  const day = fromMuse ?? deadlineFromText([r.title, r.oneLine, r.whatItIs, r.nextAction, r.forYou, r.verdict].join(' \n '), r.sharedAt);
+  if (!day) return null;
+  const today = istDay(now);
+  const daysLeft = Math.round(dayNumber(day) - dayNumber(today));
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  const label =
+    daysLeft < 0
+      ? `Ended ${shortDay(day, true)}`
+      : daysLeft === 0
+        ? 'Ends today'
+        : daysLeft === 1
+          ? 'Ends tomorrow'
+          : `${daysLeft} days left · ${shortDay(day, !sameYear)}`;
+  return { day, daysLeft, ended: daysLeft < 0, label, from: fromMuse ? 'muse' : 'text' };
+}
+
+/** FOR YOU without its YES / NO / SKIP lead-in, e.g. "NO — a paid tool" gives "a paid tool". */
+const forYouReason = (forYou: string) => forYou.replace(/^\s*(yes|no|skip|maybe)\b[\s:,.\-–—]*/i, '').trim();
+const firstSentence = (text: string) => firstSentences(text, 1);
+const capitalise = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+export interface CardAnswers {
+  /** "What's good" for a reel worth doing, "Why not" for a skip. */
+  whyLabel: string;
+  why: string;
+  use: string;
+  now: { call: 'now' | 'later' | 'no'; label: string; reason: string };
+}
+
+/**
+ * The three answers under a reel in Swipe Review. Muse's own fields win; until
+ * Muse fills them: why from FOR YOU or the verdict, how from the next action,
+ * and "do it now" from the call and the deadline.
+ */
+export function cardAnswers(r: Reel, deadline: ReelDeadline | null): CardAnswers {
+  const call = quickCall(r);
+  const skip = call === 'crap' || r.doNow === 'skip';
+  const why = capitalise(r.whyGood || firstSentence(forYouReason(r.forYou)) || firstSentence(r.verdict) || r.oneLine);
+  const use = r.howToUse || firstSentence(r.nextAction);
+
+  let now: CardAnswers['now'];
+  if (r.doNow) {
+    const label = r.doNow === 'now' ? 'Yes, now' : r.doNow === 'later' ? 'Later' : 'No';
+    now = { call: r.doNow === 'skip' ? 'no' : r.doNow, label, reason: r.doNowWhy };
+  } else if (deadline?.ended) {
+    now = { call: 'no', label: 'Too late', reason: 'The deadline has passed.' };
+  } else if (skip) {
+    now = { call: 'no', label: 'No', reason: '' };
+  } else if (deadline && deadline.daysLeft <= 7) {
+    now = { call: 'now', label: 'Yes, now', reason: deadline.daysLeft <= 1 ? 'It closes very soon.' : `It closes in ${deadline.daysLeft} days.` };
+  } else if (call === 'asap') {
+    now = { call: 'now', label: 'Yes, now', reason: 'Muse rated it 8 or more.' };
+  } else if (call === 'worth') {
+    now = { call: 'later', label: 'Later', reason: deadline ? `Before ${deadline.label.split('· ').pop()}.` : 'When you have a free hour.' };
+  } else {
+    now = { call: 'later', label: 'Not sure yet', reason: 'Muse has not rated it.' };
+  }
+  return { whyLabel: skip ? 'Why not' : "What's good", why, use, now };
+}
+
+export type DeckId = 'ending' | 'ended' | 'asap' | 'worth' | 'unrated' | 'crap' | 'all' | 'kept' | `div:${ReelBucket}` | 'other';
+
+export interface Deck {
+  id: DeckId;
+  label: string;
+  hint: string;
+  reels: Reel[];
+}
+
+/**
+ * Swipe Review's decks. Every reel not yet kept is in All and in its
+ * division. Reels with a deadline are taken out of the quality decks into
+ * Ending soon (soonest first) or Already ended, so they are seen on their own.
+ */
+export function swipeDecks(pool: Reel[], kept: ReadonlySet<string>, now: Date = new Date()): { types: Deck[]; groups: Deck[]; kept: Deck } {
+  const dl = new Map(pool.map((r) => [r.id, reelDeadline(r, now)]));
+  const open = pool.filter((r) => !kept.has(r.id));
+  const byScore = (list: Reel[]) => sortReels(list, 'score');
+  const soonestFirst = (list: Reel[]) =>
+    [...list].sort((a, b) => (dl.get(a.id)?.day ?? '9999').localeCompare(dl.get(b.id)?.day ?? '9999'));
+  const ending = soonestFirst(open.filter((r) => dl.get(r.id) && !dl.get(r.id)?.ended));
+  const ended = [...open.filter((r) => dl.get(r.id)?.ended)].sort((a, b) => (dl.get(b.id)?.day ?? '').localeCompare(dl.get(a.id)?.day ?? ''));
+  const undated = open.filter((r) => !dl.get(r.id));
+  const ofCall = (c: QuickCall) => byScore(undated.filter((r) => quickCall(r) === c));
+  // All: what still matters first (live deadlines), then the rest by score, ended ones last.
+  const all = [...ending, ...byScore(undated), ...ended];
+  const types: Deck[] = [
+    { id: 'ending', label: '⏰ Ending soon', hint: 'Only live till a date. Soonest first.', reels: ending },
+    { id: 'ended', label: '⌛ Already ended', hint: 'Their date has passed. Quick discards.', reels: ended },
+    { id: 'asap', label: '🔥 Do ASAP', hint: 'Muse rated these 8 or more.', reels: ofCall('asap') },
+    { id: 'worth', label: '👍 Worth it', hint: 'Good, not urgent.', reels: ofCall('worth') },
+    { id: 'unrated', label: '❔ Not rated yet', hint: 'Muse has not scored these.', reels: ofCall('unrated') },
+    { id: 'crap', label: '💩 Crap', hint: 'BS, a no from Muse, or under 5.', reels: ofCall('crap') },
+    { id: 'all', label: 'Everything', hint: 'All of the above in one go.', reels: all },
+  ];
+  const groups: Deck[] = [...REEL_BUCKETS.map((b) => ({ id: `div:${b}` as DeckId, label: b, hint: '', reels: all.filter((r) => r.bucket === b) })),
+    { id: 'other' as DeckId, label: 'Other', hint: '', reels: all.filter((r) => r.bucket === null) },
+  ].filter((d) => d.reels.length > 0);
+  const keptDeck: Deck = { id: 'kept', label: '✅ Kept', hint: 'Ones you kept. Swipe again to change your mind.', reels: byScore(pool.filter((r) => kept.has(r.id))) };
+  return { types, groups, kept: keptDeck };
+}

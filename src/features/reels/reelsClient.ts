@@ -145,3 +145,28 @@ export async function ensurePurpose(uid: string, id: string, name: string, side:
 export async function setDivisionSide(uid: string, bucket: ReelBucket, side: LifeSide): Promise<void> {
   await setDoc(sidesDoc(uid), { [bucket]: side }, { merge: true });
 }
+
+// --- Swipe Review: the reels he kept -----------------------------------------------
+
+/**
+ * Reels swiped left (kept) at `users/{uid}/reelPrefs/swipe`, field `kept`.
+ * Written only from the app, like his categories: Muse never touches it, so a
+ * reel Muse rewrites stays kept. Discarding is archiving, on the reel itself.
+ */
+const swipeDoc = (uid: string) => doc(db, 'users', uid, 'reelPrefs', 'swipe');
+
+export function subscribeKept(uid: string, onData: (kept: Set<string>) => void): () => void {
+  return onSnapshot(
+    swipeDoc(uid),
+    (snap) => {
+      const raw = snap.data()?.kept;
+      onData(new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []));
+    },
+    (err) => console.warn('[reels] kept listener error:', err.message),
+  );
+}
+
+export async function setKept(uid: string, reelIds: string[], on: boolean): Promise<void> {
+  if (reelIds.length === 0) return;
+  await setDoc(swipeDoc(uid), { kept: on ? arrayUnion(...reelIds) : arrayRemove(...reelIds) }, { merge: true });
+}
