@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { doc, onSnapshot, setDoc, type DocumentData } from 'firebase/firestore';
+import { doc, getDocFromServer, onSnapshot, setDoc, type DocumentData, type DocumentReference } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { OSState } from '../types';
 
@@ -189,7 +189,34 @@ export function useCloudSync(uid: string | null): CloudSync {
       (err) => console.warn('[sync] daily doc listener error:', err.message),
     );
 
+    // The listeners above only report a doc again when its data changes, so on
+    // a device whose cache already matches the server the switch from cached
+    // to fresh is never announced and writes would never start. Ask the server
+    // directly once (and again when the device comes back online). A listener
+    // that got there first wins: its copy is at least as new.
+    let cancelled = false;
+    const fetchFresh = (which: 'user' | 'daily', ref: DocumentReference) => {
+      if (freshRef.current[which]) return;
+      getDocFromServer(ref)
+        .then((snap) => {
+          if (cancelled || freshRef.current[which]) return;
+          if (which === 'user') latestUser = snap.data() ?? {};
+          else latestDaily = snap.data() ?? {};
+          markFresh(which);
+          mergeRemote();
+        })
+        .catch((err: Error) => console.warn(`[sync] ${which} doc not reachable yet, not saving to the cloud until it is:`, err.message));
+    };
+    const loadFresh = () => {
+      fetchFresh('user', userRef);
+      fetchFresh('daily', dailyRef);
+    };
+    loadFresh();
+    window.addEventListener('online', loadFresh);
+
     return () => {
+      cancelled = true;
+      window.removeEventListener('online', loadFresh);
       unsubUser();
       unsubDaily();
     };
