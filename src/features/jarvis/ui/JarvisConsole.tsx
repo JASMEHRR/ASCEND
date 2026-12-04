@@ -203,7 +203,9 @@ export default function JarvisConsole({ autoFocus = false, fill = false }: { aut
           onKeyDown={(e) => e.key === 'Enter' && submit()}
           placeholder={voice.listening ? 'Listening…' : 'Ask Jarvis, or give it a command…'}
           aria-label="Message JARVIS"
-          className="min-w-0 flex-1 bg-white/[0.06] border border-white/10 rounded-full px-4 py-2.5 text-[13px] text-white placeholder-white/30 outline-none focus:border-brand-400/40"
+          data-jarvis-input
+          data-tour="jarvis-console"
+          className="min-w-0 flex-1 bg-white/[0.06] border border-white/10 rounded-full px-4 py-2.5 text-[16px] text-white placeholder-white/40 md:text-[14px] outline-none focus:border-brand-400/40"
         />
         {busy ? (
           <button onClick={interrupt} className="shrink-0 p-3 rounded-full bg-red-500/25 border border-red-400/40 text-red-300 hover:bg-red-500/35 transition-colors cursor-pointer" aria-label="Stop" title="Stop">

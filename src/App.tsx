@@ -4,7 +4,7 @@
  */
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Sliders, LogOut, Loader2, PanelLeftClose, PanelLeftOpen, Pin } from 'lucide-react';
+import { Sliders, LogOut, Loader2, PanelLeftClose, PanelLeftOpen, Pin, HelpCircle } from 'lucide-react';
 import { readStore, removeStore, writeStore } from './lib/storage';
 import { useAuth } from './context/AuthContext';
 import { useDialog } from './context/DialogContext';
@@ -17,6 +17,10 @@ import JarvisDashboard from './features/jarvis/ui/JarvisDashboard';
 import AtmosphereBackdrop, { getAutoAtmosphereId, atmosphereFromCustom, ATMOSPHERES } from './components/AtmosphereBackdrop';
 import CondensationEffect from './components/CondensationEffect';
 import { PageBoundary } from './components/PageBoundary';
+import { PhoneNav } from './components/shell/PhoneNav';
+import { PageGuideSheet } from './components/shell/PageGuideSheet';
+import { Walkthrough, tourSeen } from './components/shell/Walkthrough';
+import { guideFor } from './features/guides';
 import FlipClock from './components/FlipClock';
 import SettingsModal from './components/SettingsModal';
 import RewardModal from './components/RewardModal';
@@ -93,12 +97,10 @@ function ViewFallback() {
   );
 }
 
-function HeaderAccount() {
-  const { user, logout } = useAuth();
+function useSignOut() {
+  const { logout } = useAuth();
   const { confirm } = useDialog();
-  const initial = (user?.email ?? '?').charAt(0).toUpperCase();
-
-  const handleSignOut = async () => {
+  return async () => {
     if (await confirm({ title: 'Sign out?', message: 'You can sign back in anytime.', confirmLabel: 'Sign out', danger: true })) {
       // Signing out is someone saying "I'm leaving", so the next visit should
       // start at the pitch again rather than dropping straight onto a sign-in
@@ -108,6 +110,22 @@ function HeaderAccount() {
       await logout();
     }
   };
+}
+
+/**
+ * The phone bar holds Home and two pages (PhoneNav). Unless the user has set
+ * their own page order, the two are the ones most used on a phone.
+ */
+const PHONE_PRIORITY: FeatureId[] = ['internships', 'reels', 'arena', 'custom', 'timetable', 'attendance', 'business'];
+const phoneRank = (id: FeatureId) => {
+  const i = PHONE_PRIORITY.indexOf(id);
+  return i === -1 ? 100 : i;
+};
+
+function HeaderAccount() {
+  const { user } = useAuth();
+  const handleSignOut = useSignOut();
+  const initial = (user?.email ?? '?').charAt(0).toUpperCase();
 
   return (
     <div className="flex items-center gap-2 rounded-[1.75rem] border border-white/12 bg-white/[0.04] px-2 py-1.5 backdrop-blur-3xl">
@@ -186,6 +204,25 @@ export default function App() {
   // Lets Settings re-open the wizard without clearing the saved setupComplete
   // flag, so abandoning a re-run leaves the original choices intact.
   const [setupOpen, setSetupOpen] = useState(false);
+  const signOut = useSignOut();
+  // The "?" sheet for a page, and the first-run tour.
+  const [guidePage, setGuidePage] = useState<FeatureId | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const setupDone = !!state?.setupComplete && !setupOpen;
+
+  // The tour runs once per browser, after setup.
+  useEffect(() => {
+    if (setupDone && !tourSeen()) setTourOpen(true);
+  }, [setupDone]);
+
+  // A page's "?" opens by itself on the first visit to that page (once per browser).
+  useEffect(() => {
+    if (!setupDone || tourOpen) return;
+    const key = `ascend_guide_seen_${view}`;
+    if (readStore(key) === '1') return;
+    writeStore(key, '1');
+    setGuidePage(view as FeatureId);
+  }, [view, setupDone, tourOpen]);
 
   // Re-render every minute so the auto atmosphere tracks the time of day.
   useEffect(() => {
@@ -257,8 +294,12 @@ export default function App() {
   if (!state) return <FullScreenLoader label="Loading your protocol…" />;
 
   const openTasks = state.tasks.filter((t) => !t.done).length;
-  const mobileModules = features.navModules.filter((m) => m.mobile);
-  const mobileMid = Math.ceil(mobileModules.length / 2);
+  const home = features.navModules.find((m) => m.id === 'dashboard');
+  const phonePages = features.navModules.filter((m) => m.mobile && m.id !== 'dashboard');
+  if (!state.navOrder?.length) phonePages.sort((a, b) => phoneRank(a.id) - phoneRank(b.id));
+  const phoneBar = [...(home ? [home] : []), ...phonePages.slice(0, 2)];
+  const phoneMore = features.navAll.filter((m) => !phoneBar.includes(m));
+  const pageTitle = guideFor(view as FeatureId).title;
   const showSetup = setupOpen || !state.setupComplete;
 
   const fullNav = (
@@ -346,17 +387,26 @@ export default function App() {
       {/* Light mode lays a soft veil over the photographic atmosphere for contrast. */}
       <div aria-hidden="true" className="theme-veil pointer-events-none absolute inset-0" />
 
-      {/* HEADER */}
-      {/* On a phone the title and account chip share one row — stacking them
-          burned vertical space the dashboard needs more than the header does. */}
-      <header className="relative flex flex-row justify-between items-center pb-1 sm:pb-2 px-1 sm:px-2 z-10 gap-3 sm:gap-5 shrink-0 w-full mb-0 sm:mb-2">
-        <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] whitespace-nowrap">
-          Ascend Protocol
-        </h1>
-
-        {/* Header stays minimal — vitals live in the dashboard's Vitals panel. */}
-        <div className="flex gap-3 items-center justify-end min-w-0">
-          <HeaderAccount />
+      {/* HEADER: the page's name, a ? that explains it, and (wider screens) the account. */}
+      <header className="relative z-10 flex w-full shrink-0 items-center justify-between gap-3 px-1 sm:px-2">
+        <div className="min-w-0">
+          <p className="hidden text-[11px] font-bold uppercase tracking-[0.22em] text-white/45 md:block">Ascend</p>
+          <h1 className="truncate text-[24px] font-extrabold tracking-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] md:text-3xl">{pageTitle}</h1>
+        </div>
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <button
+            type="button"
+            data-tour="help"
+            onClick={() => setGuidePage(view as FeatureId)}
+            aria-label="What is this page?"
+            title="What is this page?"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/70 backdrop-blur-xl transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <HelpCircle size={20} />
+          </button>
+          <div className="hidden md:block">
+            <HeaderAccount />
+          </div>
         </div>
       </header>
 
@@ -367,7 +417,7 @@ export default function App() {
             Hover (or the top button) opens the full panel over the page. */}
         {!navPinned && (
           <div className="relative hidden md:flex shrink-0" onMouseEnter={peekOpen} onMouseLeave={peekClose}>
-          <aside className="flex">
+          <aside className="flex" data-tour="sidebar">
             <div className="liquid-glass-panel flex h-full flex-col items-center gap-1.5 rounded-[2rem] p-2">
               <button
                 onClick={() => setNavPeek(true)}
@@ -410,7 +460,7 @@ export default function App() {
           </div>
         )}
 
-        {navPinned && <aside className="hidden md:flex w-64 shrink-0 flex-col gap-4">{fullNav}</aside>}
+        {navPinned && <aside data-tour="sidebar" className="hidden md:flex w-64 shrink-0 flex-col gap-4">{fullNav}</aside>}
 
         {/* MAIN */}
         <main onPointerDown={navPeek ? peekClose : undefined} className="flex-1 flex flex-col gap-6 min-w-0 overflow-y-auto custom-scrollbar">
@@ -444,38 +494,25 @@ export default function App() {
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAV */}
-      {/* No overflow on this pill, on purpose: `overflow-x-auto` makes
-          overflow-y compute to `auto` too, which turned the bar into a scroll
-          box and sheared 10px off the raised Settings button and every badge
-          sitting above it. The buttons share the width instead (flex-1), so
-          there is nothing left to scroll. */}
-      <nav
-        className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 bg-app/85 backdrop-blur-md border border-white/12 py-2 px-2 sm:px-5 flex justify-between items-center z-50 rounded-[2.5rem] shadow-lg"
-        aria-label="Primary"
-      >
-        {/* Each side is its own equal-width half, so the raised Settings disc
-            lands on the bar's true centre. Letting all seven buttons share one
-            flex row instead gave the left side four shares against the right's
-            three and pushed the disc ~20px off centre. */}
-        <div className="flex min-w-0 flex-1 items-center">
-          {mobileModules.slice(0, mobileMid).map((mod) => (
-            <MobileNavButton key={mod.id} module={mod} current={view} onSelect={setView} badge={badgeFor(mod.id, state.ideas.length, openTasks)} />
-          ))}
-        </div>
-        <button
-          onClick={() => setSettingsOpen(true)}
-          aria-label="Settings"
-          className="w-12 h-12 shrink-0 mx-1.5 rounded-full flex items-center justify-center border transition-all glass-shimmer cursor-pointer -translate-y-3 shadow-lg bg-white/[0.08] hover:bg-white/[0.15] text-white border-white/20 pb-0.5"
-        >
-          <Sliders size={20} className="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]" />
-        </button>
-        <div className="flex min-w-0 flex-1 items-center">
-          {mobileModules.slice(mobileMid).map((mod) => (
-            <MobileNavButton key={mod.id} module={mod} current={view} onSelect={setView} badge={badgeFor(mod.id, state.ideas.length, openTasks)} />
-          ))}
-        </div>
-      </nav>
+      <PhoneNav
+        bar={phoneBar}
+        more={phoneMore}
+        view={view as FeatureId}
+        onSelect={(id) => setView(id as View)}
+        onSettings={() => setSettingsOpen(true)}
+        onTour={() => setTourOpen(true)}
+        onSignOut={signOut}
+      />
+
+      {guidePage && !tourOpen && <PageGuideSheet page={guidePage} onClose={() => setGuidePage(null)} />}
+      {tourOpen && !showSetup && (
+        <Walkthrough
+          onDone={() => {
+            setTourOpen(false);
+            writeStore('ascend_guide_seen_dashboard', '1');
+          }}
+        />
+      )}
 
       {/* First run, or a deliberate re-run from Settings. Rendered above
           everything so the choices are made before the app is used. */}
@@ -525,42 +562,4 @@ function badgeFor(id: FeatureId, ideaCount: number, openTasks: number): number {
   if (id === 'business') return ideaCount;
   if (id === 'buy_list') return openTasks;
   return 0;
-}
-
-function MobileNavButton({
-  module,
-  current,
-  onSelect,
-  badge,
-}: {
-  module: FeatureModule;
-  current: View;
-  onSelect: (v: View) => void;
-  badge: number;
-}) {
-  const Icon = module.icon;
-  const active = current === module.id;
-  // Only the active module is named. Eight glyphs with no words is a memory
-  // test, but there is no room to label them all — so the label rides on the
-  // one button that can afford the width, and it grows to make room for it.
-  return (
-    <button
-      onClick={() => onSelect(module.id as View)}
-      aria-label={module.label}
-      aria-current={active ? 'page' : undefined}
-      className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 transition-all ${
-        active ? 'flex-[2] bg-brand-500/15 text-brand-300' : 'flex-1 text-white/40'
-      }`}
-    >
-      <Icon size={20} className="shrink-0" />
-      {active && (
-        <span className="max-w-full truncate text-[9px] font-bold">{module.short ?? module.label}</span>
-      )}
-      {badge > 0 && (
-        <span className="absolute -top-1 -right-1 bg-brand-500 text-white min-w-4 h-4 rounded-full text-[9px] flex items-center justify-center font-bold px-1 ring-2 ring-app">
-          {badge}
-        </span>
-      )}
-    </button>
-  );
 }

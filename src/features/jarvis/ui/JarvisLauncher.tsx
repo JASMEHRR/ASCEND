@@ -25,7 +25,10 @@ export default function JarvisLauncher() {
       whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.92 }}
       aria-label={open ? 'Close JARVIS' : 'Open JARVIS (Ctrl+J)'}
-      className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-[90] rounded-full shadow-2xl cursor-pointer"
+      data-tour="jarvis"
+      // Phones reach Jarvis from the middle of the bottom bar (PhoneNav), so the
+      // floating orb no longer sits over page content there.
+      className="fixed bottom-6 right-6 z-[90] hidden rounded-full shadow-2xl cursor-pointer md:block"
     >
       <JarvisOrb state={orbState} size={56} />
     </motion.button>
