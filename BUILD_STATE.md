@@ -1,5 +1,7 @@
 # Build state: calmer Ascend (phone first), walkthrough, plain Connections
 
+**Status: finished (4 Dec 2026).**
+
 ## Goal (finish line)
 JasMehr said (4 Dec 2026): swipe still not working; phone too filled, not minimal, hard to understand, no walkthrough, connections not understandable.
 Done means, checked live at phone width (390) and desktop:
@@ -19,10 +21,10 @@ Done means, checked live at phone width (390) and desktop:
 5. Home declutter. **done** df9cc88
 6. Settings fits the phone; Connections rewritten as plain cards. **done** df9cc88
 7. Page pass at 390: Internships, Reels, Arena, Strategy, Timetable, Attendance, My Modules. **done** a35ff0a
-8. Verify live (390 + desktop), ship, report. **todo**
+8. Verify live (390 + desktop), ship, report. **done** 62ed4f0, 6d9b21e, 8cbdea2 (tour card beside tall targets), 891ce2a (sync: direct server read so saving starts on a warm-cache device; save verified on his account)
 
 ## Now
-Stage 8: live check of every page at 390 and desktop.
+Nothing in progress. Finished 4 Dec 2026.
 
 ## Blocked (needs JasMehr)
 Nothing.
