@@ -118,12 +118,12 @@ export default function SettingsModal({ isOpen, onClose, state, updateState, fea
 
           {/* Mobile section switcher */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex gap-1.5 overflow-x-auto border-b border-white/8 px-3 py-2.5 sm:hidden">
+            <div className="flex gap-1 overflow-x-auto border-b border-white/8 px-2.5 py-2.5 sm:hidden" style={{ scrollbarWidth: 'none' }}>
               {TABS.map(({ id, label }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`min-h-10 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-10 shrink-0 rounded-full px-3 text-[14px] font-semibold transition-colors cursor-pointer ${
                     tab === id ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white/85'
                   }`}
                 >
