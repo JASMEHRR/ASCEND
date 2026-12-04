@@ -13,7 +13,14 @@ import { KiteProvider } from './features/kite/KiteContext';
 import { GoogleProvider } from './features/google/GoogleContext';
 import { PlanningProvider } from './features/planning/PlanningContext';
 import { ArenaProvider } from './features/arena/ArenaContext';
+import { reloadForUpdate } from './components/PageBoundary';
 import './index.css';
+
+// A tab left open across a deploy asks for page files the new build no longer
+// has; reload onto the new build instead of failing (see PageBoundary).
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForUpdate()) event.preventDefault();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

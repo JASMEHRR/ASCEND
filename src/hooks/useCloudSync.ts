@@ -86,10 +86,18 @@ export interface CloudSync {
  *   onSnapshot so edits on one device appear on others.
  * - Debounced writes back to Firestore; an echo-guard (`lastSyncedRef`) prevents
  *   the snapshot→write→snapshot feedback loop.
+ * - Nothing is written until both docs have arrived fresh from the server
+ *   (`hydratedRef`). The cache can be days old on a phone that has not opened
+ *   Ascend in a while, and writing it before the server copy landed put old
+ *   values back over newer ones (on 1 Dec it switched five pages he had turned
+ *   off back on). Changes made before that point stay local and are replaced
+ *   by the server copy when it arrives.
  */
 export function useCloudSync(uid: string | null): CloudSync {
   const [state, setState] = useState<OSState | null>(null);
   const lastSyncedRef = useRef<string>('');
+  const hydratedRef = useRef(false);
+  const freshRef = useRef({ user: false, daily: false });
 
   // Seed from cache + subscribe to remote docs whenever the user changes.
   useEffect(() => {
@@ -104,6 +112,8 @@ export function useCloudSync(uid: string | null): CloudSync {
     }
     setState({ ...seed, lastVisit: todayStr() });
     lastSyncedRef.current = '';
+    hydratedRef.current = false;
+    freshRef.current = { user: false, daily: false };
 
     if (!uid) return;
 
@@ -151,12 +161,18 @@ export function useCloudSync(uid: string | null): CloudSync {
       });
     };
 
+    const markFresh = (which: 'user' | 'daily') => {
+      freshRef.current[which] = true;
+      hydratedRef.current = freshRef.current.user && freshRef.current.daily;
+    };
+
     // Ignore snapshots from our own not-yet-acknowledged writes to avoid clobbering.
     const unsubUser = onSnapshot(
       userRef,
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         latestUser = snap.data() ?? {};
+        if (!snap.metadata.fromCache) markFresh('user');
         mergeRemote();
       },
       (err) => console.warn('[sync] user doc listener error:', err.message),
@@ -167,6 +183,7 @@ export function useCloudSync(uid: string | null): CloudSync {
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         latestDaily = snap.data() ?? {};
+        if (!snap.metadata.fromCache) markFresh('daily');
         mergeRemote();
       },
       (err) => console.warn('[sync] daily doc listener error:', err.message),
@@ -185,7 +202,7 @@ export function useCloudSync(uid: string | null): CloudSync {
     const cacheKey = uid ? `ascend_state_${uid}` : 'ascend_state_guest';
     localStorage.setItem(cacheKey, JSON.stringify(state));
 
-    if (!uid) return;
+    if (!uid || !hydratedRef.current) return;
 
     const payload = serialize(state);
     if (payload === lastSyncedRef.current) return; // nothing new / avoids echo

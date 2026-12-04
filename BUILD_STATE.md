@@ -1,29 +1,33 @@
-# Build state: Reels Library v9 (Swipe Review) and leftover proofs
+# Build state: calmer Ascend (phone first), walkthrough, plain Connections
 
 ## Goal (finish line)
-- Swipe Review (v9) verified: card order, points before embed, swipe left/right, vertical scroll does not change cards, arrow keys, A archive, Esc exit, end card, per-list queue order.
-- Live-site proofs with JasMehr's account: v9 proofs 1 to 7, v8 proofs 1 to 5, v7 proofs 1 and 4.
-- Test docs cleaned up: no `zz-*` docs left in users/{uid}/reels.
-
-**Status: finished (4 Dec 2026).**
+JasMehr said (4 Dec 2026): swipe still not working; phone too filled, not minimal, hard to understand, no walkthrough, connections not understandable.
+Done means, checked live at phone width (390) and desktop:
+- Swipe Review swipes on the video itself.
+- Phone: small header with the page name, a 5-slot labelled bottom bar (4 pages + More), everything else in More. No floating clutter over content.
+- A first-run walkthrough, plus a "?" on every page that explains it in plain words.
+- Home shows one clear thing first, no duplicates.
+- Connections: each service says what it does, whether it is connected, and has one button. No developer messages.
+- No page goes blank after a deploy.
+- His 28 Nov choice holds: Stocks, Physio, Vision, Purchases, Journal off, and a stale device can no longer switch them back on.
 
 ## Stages
-1. Build Swipe Review and ship it. **done** c99e7db (build, tests, rules untouched)
-2. Dev-only preview page (sample data, no sign-in) to verify Swipe Review locally. **done** 8ac99c5
-3. Live-site proofs with his account. **done** (one bug found and fixed: d9b3c6a, reels opened from the Re-evaluation list when the switch excluded them)
-   - v9 1 to 6 pass on the live site; 7 (build, rules untouched) passed at stage 1.
-   - v8 1 to 5 pass.
-   - v7 1 passes in the phone layout (Chrome window would not resize to desktop width); v7 4 passes.
-4. Cleanup. **done** (zz-bs-test, zz-swipe-1..3, zz-reeval-plant deleted; other test ids confirmed absent)
+1. Swipe on the video (see-through swipe layer, whole-screen gestures, flick). **done** 9a2352e
+2. Sync fix (no writes before the account's fresh copy arrives) + turn the five pages off again + no blank screen after a deploy. **todo**
+3. Phone shell: page-name header, labelled bar (4 + More), More sheet holds the rest and Settings. **todo**
+4. Walkthrough: first-run tour + per-page "?" guide. **todo**
+5. Home declutter. **todo**
+6. Settings fits the phone; Connections rewritten as plain cards. **todo**
+7. Page pass at 390: Internships, Reels, Arena, Strategy, Timetable, Attendance, My Modules. **todo**
+8. Verify live (390 + desktop), ship, report. **todo**
 
 ## Now
-Nothing in progress.
+Stage 2.
 
 ## Blocked (needs JasMehr)
 Nothing.
 
 ## How to run and test
-- `npm run lint` (tsc), `npm test`, `npx vite build`.
-- Dev server: preview_start `ascend-dev` (port 3000). Preview page: http://localhost:3000/reels-preview.html (dev only, never built for production).
-- Firestore admin reads/writes for test docs: Firebase CLI login token via REST (scripts live in the session scratchpad, not the repo).
-- Live site: https://ascend-delta-sage.vercel.app (Vercel deploys main).
+- `npx tsc --noEmit -p .`, `npm test`, `npx vite build`.
+- Dev server: preview_start `ascend-dev` (port 3000); localhost is not signed in. Live checks: Chrome (signed in) on https://ascend-delta-sage.vercel.app with a same-origin 390px iframe.
+- Firestore admin reads/writes: Firebase CLI login token via REST (scripts in the session scratchpad).

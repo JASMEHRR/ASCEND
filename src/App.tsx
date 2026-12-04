@@ -16,6 +16,7 @@ import { disciplineScore } from './lib/discipline';
 import JarvisDashboard from './features/jarvis/ui/JarvisDashboard';
 import AtmosphereBackdrop, { getAutoAtmosphereId, atmosphereFromCustom, ATMOSPHERES } from './components/AtmosphereBackdrop';
 import CondensationEffect from './components/CondensationEffect';
+import { PageBoundary } from './components/PageBoundary';
 import FlipClock from './components/FlipClock';
 import SettingsModal from './components/SettingsModal';
 import RewardModal from './components/RewardModal';
@@ -422,6 +423,7 @@ export default function App() {
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             className="h-full"
           >
+              <PageBoundary key={view} onHome={() => setView('dashboard')}>
               <Suspense fallback={<ViewFallback />}>
                 {view === 'dashboard' && <JarvisDashboard state={state} updateState={updateState} setView={setView} openSettings={() => setSettingsOpen(true)} />}
                 {view === 'business' && <LaunchHub state={state} updateState={updateState} />}
@@ -437,6 +439,7 @@ export default function App() {
                 {view === 'reels' && user?.uid === OWNER_UID && <ReelsHub />}
                 {view === 'custom' && <CustomModulesHub />}
               </Suspense>
+              </PageBoundary>
           </motion.div>
         </main>
       </div>
