@@ -26,6 +26,7 @@ import { llmKeysRouter } from "./llm-keys-routes";
 import { timetableRouter } from "./timetable-routes";
 import { googleOAuthRouter } from "./google-oauth-routes";
 import { bridgeRouter } from "./bridge-routes";
+import { homeRouter } from "./home-routes";
 
 dotenv.config({ override: true });
 
@@ -63,6 +64,8 @@ app.use("/api/llm-keys", llmKeysRouter);
 app.use("/api/google-oauth", googleOAuthRouter);
 // Laptop bridge: key-checked jobs and heartbeat for ONE user's tree. See bridge-routes.ts.
 app.use("/api/bridge", bridgeRouter);
+// Home Jarvis on the laptop: commands from the Home page, state back (home-routes.ts).
+app.use("/api/home", homeRouter);
 
 // The AI physiotherapist's persona and safety rules. Personalise the
 // conditions / trek details below as the user's situation changes.

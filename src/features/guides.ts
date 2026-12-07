@@ -108,6 +108,15 @@ export const GUIDES: Record<FeatureId, PageGuide> = {
     ],
     source: 'Muse adds and updates these from its own searches.',
   },
+  home: {
+    title: 'Home',
+    what: 'The Jarvis on your laptop, from anywhere.',
+    steps: [
+      'Ask Jarvis: type, or tap the mic on your phone keyboard. He answers out loud at home and here.',
+      'Start CCTV to watch the room live. Stop it the same way.',
+      'Lights, learning a new face, and switching mics on or off all work while Jarvis is running.',
+    ],
+  },
   reels: {
     title: 'Reels',
     what: 'Every reel you send Muse, checked and sorted.',

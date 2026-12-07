@@ -16,6 +16,7 @@ import {
   CalendarCheck,
   Briefcase,
   Film,
+  House,
 } from 'lucide-react';
 import type { OSState } from '../types';
 
@@ -44,6 +45,7 @@ export type FeatureId =
   | 'attendance'
   | 'internships'
   | 'reels'
+  | 'home'
   | 'custom';
 
 export interface FeatureModule {
@@ -244,6 +246,16 @@ export const FEATURES: FeatureModule[] = [
     // looked at; other accounts never see it, so their bar is unchanged.
     mobile: true,
     short: 'Reels',
+    ownerOnly: true,
+    defaultEnabled: true,
+    status: 'active',
+  },
+  {
+    id: 'home',
+    label: 'Home',
+    description: 'The Jarvis on your laptop: ask him things, CCTV with a live view, lights, mics.',
+    icon: House,
+    nav: true,
     ownerOnly: true,
     defaultEnabled: true,
     status: 'active',

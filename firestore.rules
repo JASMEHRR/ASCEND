@@ -43,6 +43,31 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
+    // Home Jarvis (the laptop). The Home page may leave a command (ask a question or switch a mic) and
+    // say it is open (presence); only the server (/api/home, Admin SDK) hands commands over, deletes
+    // them and writes homeState, so no page can fake what Jarvis reports.
+    match /users/{userId}/homeCmds/{cmdId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['kind', 'text', 'name', 'on', 'at'])
+        && request.resource.data.at is number
+        && ((request.resource.data.kind == 'ask'
+             && request.resource.data.text is string && request.resource.data.text.size() > 0
+             && request.resource.data.text.size() <= 200)
+         || (request.resource.data.kind == 'mic'
+             && request.resource.data.name is string && request.resource.data.name.size() <= 60
+             && request.resource.data.on is bool));
+    }
+    match /users/{userId}/homeState/{docId} {
+      allow read: if isOwner(userId);
+    }
+    match /users/{userId}/homeLink/presence {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['until'])
+        && request.resource.data.until is number;
+    }
+
     // Every subcollection of your own tree, except googleTokens: it holds the
     // Google refresh token (Calendar + Gmail read), written and read only by
     // the server through the Admin SDK, which bypasses these rules. No browser
@@ -54,7 +79,10 @@ service cloud.firestore {
         && collection != 'internships'
         && collection != 'reels'
         && collection != 'jobs'
-        && collection != 'status';
+        && collection != 'status'
+        && collection != 'homeCmds'
+        && collection != 'homeState'
+        && collection != 'homeLink';
     }
 
     // Laptop jobs and project status are written only by Muse and by the laptop

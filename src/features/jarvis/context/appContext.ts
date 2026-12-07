@@ -15,6 +15,7 @@ export type View =
   | 'attendance'
   | 'internships'
   | 'reels'
+  | 'home'
   | 'custom';
 
 export const VIEW_LABELS: Record<View, string> = {
@@ -30,6 +31,7 @@ export const VIEW_LABELS: Record<View, string> = {
   attendance: 'Attendance',
   internships: 'Internships',
   reels: 'Reels Library',
+  home: 'Home (the Jarvis on his laptop: CCTV, lights, mics)',
   custom: 'My Modules',
 };
 

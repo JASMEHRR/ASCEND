@@ -53,6 +53,7 @@ const TimetableHub = lazy(() => import('./features/timetable/TimetableHub'));
 const AttendanceHub = lazy(() => import('./features/attendance/AttendanceHub'));
 const InternshipsHub = lazy(() => import('./features/internships/InternshipsHub'));
 const ReelsHub = lazy(() => import('./features/reels/ReelsHub'));
+const HomeHub = lazy(() => import('./features/home/HomeHub'));
 
 type View =
   | 'dashboard'
@@ -67,6 +68,7 @@ type View =
   | 'attendance'
   | 'internships'
   | 'reels'
+  | 'home'
   | 'custom';
 
 const REWARDS_LIST = [
@@ -488,6 +490,7 @@ export default function App() {
                 {view === 'attendance' && <AttendanceHub />}
                 {view === 'internships' && <InternshipsHub />}
                 {view === 'reels' && user?.uid === OWNER_UID && <ReelsHub />}
+                {view === 'home' && user?.uid === OWNER_UID && <HomeHub />}
                 {view === 'custom' && <CustomModulesHub />}
               </Suspense>
               </PageBoundary>
