@@ -11,8 +11,9 @@ import { ASK_MAX, ask, markPresent, setMic, subscribeHome, type HomeState } from
 
 const LIGHTS: [string, string][] = [
   ['On', 'lights on'], ['Off', 'lights off'], ['Ocean', 'ocean mode'],
-  ['Aurora', 'aurora mode'], ['Chill', 'chill mode'], ['Music', 'music mode'],
+  ['Aurora', 'aurora mode'], ['Chill', 'chill mode'], ['Music', 'music mode'], ['Clear Claude light', 'clear claude light'],
 ];
+const CAMS: ['both' | 'eyetoy' | 'laptop', string][] = [['both', 'Both'], ['eyetoy', 'EyeToy'], ['laptop', 'Laptop']];
 const ONLINE_MS = 30_000;
 
 export default function HomeHub() {
@@ -27,6 +28,7 @@ export default function HomeHub() {
   const [name, setName] = useState('');
   const [sent, setSent] = useState(false);
   const [, tick] = useState(0);
+  const [cams, setCams] = useState<{ id: string; at: number } | null>(null);
   const [fx, setFx] = useState<{ on: boolean; at: number } | null>(null);
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export default function HomeHub() {
 
   // Until Jarvis confirms (a few seconds), show what was just tapped.
   const fxOn = fx && Date.now() - fx.at < 15_000 ? fx.on : home?.lightFx !== false;
+  const camsNow = cams && Date.now() - cams.at < 15_000 ? cams.id : home?.cams ?? 'both';
   const online = !!home && Date.now() - home.updatedAt < ONLINE_MS;
 
   const send = async (text: string, said?: string) => {
@@ -101,6 +104,16 @@ export default function HomeHub() {
         <button type="button" className={btn} onClick={() => send(home?.cctv ? 'stop watching' : 'watch the room', home?.cctv ? 'CCTV stopping' : 'CCTV starting')}>
           {home?.cctv ? <><VideoOff size={16} /> Stop CCTV</> : <><Video size={16} /> Start CCTV</>}
         </button>
+        <div>
+          <p className="mb-2 text-[13px] text-white/50">Cameras (used the next time CCTV starts)</p>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="CCTV cameras">
+            {CAMS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={camsNow === id}
+                onClick={() => { setCams({ id, at: Date.now() }); send(`cctv cameras ${id}`, `CCTV: ${label}`); }}
+                className={`${btn} ${camsNow === id ? 'border-brand-400! bg-brand-500! text-white!' : ''}`}>{label}</button>
+            ))}
+          </div>
+        </div>
         {home?.cctv && home.feed && (
           <figure className="overflow-hidden rounded-xl border border-white/10 bg-black">
             <img src={home.feed} alt="Live CCTV view" className="block aspect-[4/3] w-full object-cover" />

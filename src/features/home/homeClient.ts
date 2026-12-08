@@ -14,6 +14,7 @@ export interface HomeState {
   text: string;
   cctv: boolean;
   lightFx?: boolean;
+  cams?: 'both' | 'eyetoy' | 'laptop';
   caption: string;
   mics: HomeMic[];
   feed: string;

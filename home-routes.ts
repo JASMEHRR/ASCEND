@@ -45,7 +45,8 @@ function cleanState(raw: unknown) {
     const level = Number(o.level);
     return { name: str(o.name, 60), on: o.on === true, level: Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0 };
   }) : [];
-  return { state: str(s.state, 20), text: str(s.text, 400), cctv: s.cctv === true, lightFx: s.lightFx !== false, caption: str(s.caption, 120), mics };
+  return { state: str(s.state, 20), text: str(s.text, 400), cctv: s.cctv === true, lightFx: s.lightFx !== false,
+    cams: ['both', 'eyetoy', 'laptop'].includes(String(s.cams)) ? String(s.cams) : 'both', caption: str(s.caption, 120), mics };
 }
 
 let lastSaved = 0;
