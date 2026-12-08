@@ -90,6 +90,11 @@ export default function HomeHub() {
         <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-white/25'}`} />
         {online ? `Jarvis is on${home?.state && home.state !== 'idle' ? ` · ${home.state}` : ''}` : 'Jarvis is off (the laptop is asleep or Jarvis is closed)'}
       </div>
+      {online && home?.phoneLink && (
+        <a href={home.phoneLink} target="_blank" rel="noopener noreferrer" className={btn}>
+          Open phone page (talk into the room)
+        </a>
+      )}
 
       <Card title="Ask Jarvis">
         <form className="flex gap-2" onSubmit={onAsk}>

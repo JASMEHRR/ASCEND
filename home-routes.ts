@@ -46,7 +46,8 @@ function cleanState(raw: unknown) {
     return { name: str(o.name, 60), on: o.on === true, level: Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0 };
   }) : [];
   return { state: str(s.state, 20), text: str(s.text, 400), cctv: s.cctv === true, lightFx: s.lightFx !== false,
-    cams: ['both', 'eyetoy', 'laptop'].includes(String(s.cams)) ? String(s.cams) : 'both', caption: str(s.caption, 120), mics };
+    cams: ['both', 'eyetoy', 'laptop'].includes(String(s.cams)) ? String(s.cams) : 'both', caption: str(s.caption, 120), mics,
+    phoneLink: /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/\?k=[A-Za-z0-9_-]{8,64}$/.test(String(s.phoneLink)) ? String(s.phoneLink) : '' };
 }
 
 let lastSaved = 0;
