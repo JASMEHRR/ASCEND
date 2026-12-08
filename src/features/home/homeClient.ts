@@ -13,6 +13,7 @@ export interface HomeState {
   state: string;
   text: string;
   cctv: boolean;
+  lightFx?: boolean;
   caption: string;
   mics: HomeMic[];
   feed: string;

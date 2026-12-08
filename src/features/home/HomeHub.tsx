@@ -27,6 +27,7 @@ export default function HomeHub() {
   const [name, setName] = useState('');
   const [sent, setSent] = useState(false);
   const [, tick] = useState(0);
+  const [fx, setFx] = useState<{ on: boolean; at: number } | null>(null);
 
   useEffect(() => {
     if (!uid) return;
@@ -44,6 +45,8 @@ export default function HomeHub() {
     return () => { clearInterval(t); clearInterval(t2); document.removeEventListener('visibilitychange', beat); };
   }, [uid]);
 
+  // Until Jarvis confirms (a few seconds), show what was just tapped.
+  const fxOn = fx && Date.now() - fx.at < 15_000 ? fx.on : home?.lightFx !== false;
   const online = !!home && Date.now() - home.updatedAt < ONLINE_MS;
 
   const send = async (text: string, said?: string) => {
@@ -114,6 +117,11 @@ export default function HomeHub() {
             <button key={cmd} type="button" className={btn} onClick={() => send(cmd, label)}>{label}</button>
           ))}
         </div>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+          <span className="text-[14px] font-semibold text-white/85">Light effects
+            <span className="block text-[12px] font-normal text-white/50">Claude Code blinks and the flicker while Jarvis talks</span></span>
+          <Switch on={fxOn} label="Light effects" onClick={() => { const on = !fxOn; setFx({ on, at: Date.now() }); send(`light effects ${on ? 'on' : 'off'}`, on ? 'Light effects on' : 'Light effects off'); }} />
+        </div>
       </Card>
 
       <Card title="Learn a person">
@@ -130,11 +138,7 @@ export default function HomeHub() {
         {home?.mics?.map((m) => (
           <div key={m.name} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 ${m.on ? '' : 'opacity-50'}`}>
             <span className="truncate text-[14px] font-semibold text-white/85">{m.name}</span>
-            <button type="button" role="switch" aria-checked={m.on} aria-label={`Use ${m.name}`}
-              onClick={() => setMic(uid, m.name, !m.on).catch(() => showToast("Couldn't reach Jarvis"))}
-              className={`relative h-8 w-14 cursor-pointer rounded-full border transition-colors ${m.on ? 'border-brand-400 bg-brand-500' : 'border-white/15 bg-white/[0.06]'}`}>
-              <span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-white transition-transform ${m.on ? 'translate-x-6' : ''}`} />
-            </button>
+            <Switch on={m.on} label={`Use ${m.name}`} onClick={() => setMic(uid, m.name, !m.on).catch(() => showToast("Couldn't reach Jarvis"))} />
             <span className="col-span-2 h-2 overflow-hidden rounded bg-white/[0.08]">
               <span className="block h-full bg-brand-400 transition-[width] duration-150" style={{ width: `${Math.round(m.level * 100)}%` }} />
             </span>
@@ -142,6 +146,15 @@ export default function HomeHub() {
         ))}
       </Card>
     </div>
+  );
+}
+
+function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick}
+      className={`relative h-8 w-14 shrink-0 cursor-pointer rounded-full border transition-colors ${on ? 'border-brand-400 bg-brand-500' : 'border-white/15 bg-white/[0.06]'}`}>
+      <span className={`absolute left-[3px] top-[3px] h-6 w-6 rounded-full bg-white transition-transform ${on ? 'translate-x-6' : ''}`} />
+    </button>
   );
 }
 
