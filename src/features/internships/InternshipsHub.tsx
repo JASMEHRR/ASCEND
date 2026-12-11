@@ -248,6 +248,19 @@ export function InternshipsView({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
       {/* The counters double as quick filters: tap one to see just those, tap it again for everything. */}
+      <button
+        onClick={() => setFilters(EMPTY_FILTERS)}
+        aria-pressed={!filtersActive}
+        className={`flex cursor-pointer items-end justify-between gap-3 rounded-2xl border p-4 text-left transition-colors ${
+          !filtersActive ? 'border-brand-400/45 bg-brand-500/10' : 'border-brand-400/30 bg-brand-500/[0.05] hover:bg-brand-500/10'
+        }`}
+      >
+        <span className="flex flex-col gap-1">
+          <span className="text-[15px] font-bold leading-snug text-white">Total internships</span>
+          <span className="text-[12.5px] font-semibold text-white/45">{filtersActive ? 'Tap to show all' : 'Showing all'}</span>
+        </span>
+        <span className="text-3xl font-extrabold leading-none text-white">{counts.total}</span>
+      </button>
       <div className="grid grid-cols-4 gap-2">
         <StatTile
           label="Due today"
