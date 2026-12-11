@@ -705,6 +705,7 @@ export function ReelsView({
         ) : !querying && view === 'home' && side === 'claude' ? (
           // Claude home: one big tile per section, tap to open it.
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <TotalTile count={all.length} archived={archivedList.length} implemented={implementedList.length} onClick={() => open('all')} />
             {lane.map((g) => {
               const unsortedTile = g.id === 'unsorted';
               return (
@@ -753,6 +754,7 @@ export function ReelsView({
             {/* One grid: Muse's divisions, then his own categories, same clean tile (name, then the count).
                 Claude & Coding and the Claude sections live only in the Claude lane. */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <TotalTile count={counts.all} archived={archivedList.length} implemented={implementedList.length} onClick={() => open('all')} />
               {divs.filter((d) => !isClaudeFirst(d) && (side === 'all' || d.count > 0)).map((d) => {
                 const dSide = divisionSide(d.bucket, divisionSides);
                 return (
@@ -1105,6 +1107,26 @@ function SwipeRow({
         {children}
       </div>
     </div>
+  );
+}
+
+/** Full-width first box in the home grid: every reel in this view, opens All. */
+function TotalTile({ count, archived, implemented, onClick }: { count: number; archived: number; implemented: number; onClick: () => void }) {
+  const extra = [implemented > 0 ? `${implemented} implemented` : '', archived > 0 ? `${archived} archived` : ''].filter(Boolean).join(' · ');
+  return (
+    <button
+      onClick={onClick}
+      className="col-span-2 flex cursor-pointer items-end justify-between gap-3 rounded-2xl border border-brand-400/30 bg-brand-500/[0.08] p-4 text-left transition-colors hover:border-brand-400/50 hover:bg-brand-500/[0.12] sm:col-span-3"
+    >
+      <span className="flex flex-col gap-1">
+        <span className="text-[15px] font-bold leading-snug text-white">Total reels</span>
+        {extra && <span className="text-[12.5px] font-semibold text-white/45">plus {extra}</span>}
+      </span>
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-3xl font-extrabold leading-none text-white">{count}</span>
+        <span className="text-[12.5px] font-semibold text-white/45">{count === 1 ? 'reel' : 'reels'}</span>
+      </span>
+    </button>
   );
 }
 
