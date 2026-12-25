@@ -549,10 +549,16 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   var seeking = false, volHeld = 0, shown = {};
   function once(id, key, f) { if (shown[id] === key) return; shown[id] = key; f(); }
   /** Where the film is now: the laptop says it every few seconds, this phone counts on from there. */
-  function position(m) { var t = m.t || 0; if (!m.paused && m.at) t += Math.max(0, Math.min(90, (Date.now() - skew - m.at) / 1000)) * (m.rate || 1); return m.d ? Math.min(t, m.d) : t; }
+  function position(m) { var t = m.t || 0; if (!m.paused && !m.ad && m.at) t += Math.max(0, Math.min(90, (Date.now() - skew - m.at) / 1000)) * (m.rate || 1); return m.d ? Math.min(t, m.d) : t; }
+  /** During an advert the film stands still: the phone counts the advert down instead, and has nothing to skip. */
+  function under(m) {
+    if (!m.ad) return [m.artist, m.app].filter(Boolean).join(' \u00b7 ');
+    return 'Advert, the film goes on in ' + clock(Math.max(1, Math.ceil(m.ad - (m.paused || !m.at ? 0 : Math.max(0, (Date.now() - skew - m.at) / 1000)))));
+  }
   function paintTime() {
     var m = state && state.media;
     if (!m || seeking) return;
+    if (m.ad) $('nSub').textContent = under(m);
     var t = position(m);
     $('nT').textContent = m.live ? (m.behind > 15 ? '-' + clock(m.behind) : 'LIVE') : clock(t);
     $('nD').textContent = m.d ? clock(m.d) : '';
@@ -575,7 +581,8 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
     hide('now', !m);
     if (m) {
       $('nTitle').textContent = m.title || state.app || 'Playing';
-      $('nSub').textContent = [m.artist, m.app].filter(Boolean).join(' \u00b7 ');
+      $('nSub').textContent = under(m);
+      each('.s10', function (b) { b.disabled = !!m.ad; });
       once('art', m.art || '', function () { hide('nArt', !m.art); if (m.art) $('nArt').src = m.art; });
       once('pp', String(!!m.paused), function () { $('nPlay').innerHTML = m.paused ? PLAY : PAUSE; });
       $('nPrev').disabled = !m.prev && !m.d; $('nNext').disabled = !m.next;
@@ -584,7 +591,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       $('nRate').textContent = 'Speed ' + (m.rate || 1) + '\u00d7';
       hide('nRate', m.live); hide('nLive', !m.live || !(m.behind > 15));
       hide('nCc', m.video === false); hide('nFill', m.video === false);
-      $('nSeek').disabled = !!m.live;
+      $('nSeek').disabled = !!(m.live || m.ad);
       paintTime();
     }
     paintPad();
