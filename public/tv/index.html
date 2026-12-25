@@ -53,6 +53,10 @@ input:focus { border-color: rgba(103,232,249,.6); }
 label { display: block; font-size: 12px; letter-spacing: .16em; font-weight: 700; color: var(--muted); margin: 4px 0 8px; }
 .go { margin-top: 10px; width: 100%; padding: 15px; border: 0; border-radius: 999px; background: #fff; color: #02040a; font: 700 16px system-ui; }
 .hint { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+.steps { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.82); }
+.steps li { margin: 0 0 10px; padding-left: 4px; }
+.steps li:last-child { margin: 0; }
+.steps b { color: #fff; }
 .toast { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(20,24,34,.95); border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
 .toast.show { opacity: 1; }
 /* remote: power alone at the top (red, like a TV remote), volume as its own bar at the bottom */
@@ -290,7 +294,22 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       <button class="switch" data-set="autoTv"><span>Open when a TV is plugged in<small>Chrome has to be running on the laptop</small></span><u></u></button>
       <button class="switch" data-set="voice"><span>Jarvis answers out loud</span><u></u></button>
     </div>
+    <div class="card lapOnly hide">
+      <label>AT A NEW TV, LIKE A HOTEL</label>
+      <ol class="steps">
+        <li>Join the Wi-Fi on the laptop and open any page once: hotels often ask for a room number there.</li>
+        <li>HDMI cable in, then <b>Source</b> on the TV's own remote. Glass Home moves to the TV by itself. If not: <b>Win + P</b>, Extend.</li>
+        <li>No sound from the TV? <b>Win + Ctrl + V</b> on the laptop and pick the TV. Leave the laptop at 100 and use the volume here.</li>
+        <li>Charger in, lid open. <b>Win + P</b>, Second screen only, turns the laptop's own screen dark.</li>
+        <li>Edges cut off? In the TV's picture size menu, pick Just scan or Screen fit.</li>
+        <li>Slow Wi-Fi? Your phone's hotspot works too, and the touchpad is at its best on it.</li>
+      </ol>
+    </div>
     <div class="card lapOnly hide"><label>APPS ON THE TV</label><div id="appSwitches"></div></div>
+    <div class="card tvOnly">
+      <label>A LAPTOP AS THE TV</label>
+      <div class="hint" style="margin-top:0">Open <a href="/tv/home/" id="lapUrl"></a> in Chrome on a laptop. Where Ascend is signed in it links itself, and this page gets a button for it at the top.</div>
+    </div>
     <div class="card tvOnly">
       <label>TV WI-FI</label>
       <div class="wnow" id="wNow">Checking...</div>
@@ -459,7 +478,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
     linkUpdate();
     var on = online(), isLap = lap();
     $('status').classList.toggle('on', !!on);
-    $('statusText').textContent = on ? (state.label || 'TV online') + (isLap && link && link.up() ? ' \u00b7 direct' : '') : isLap ? 'Laptop offline' : 'TV offline';
+    $('statusText').textContent = on ? (state.label || 'TV online') + (isLap && link && link.up() ? ' \u00b7 direct' : '') + (isLap && state.batt && !state.batt.on && state.batt.p <= 30 ? ' \u00b7 ' + state.batt.p + '% battery' : '') : isLap ? 'Laptop offline' : 'TV offline';
     if (isLap !== wasLap) {
       wasLap = isLap;
       document.body.classList.toggle('lap', isLap);
@@ -582,7 +601,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       });
     });
     // setup tab
-    $('lapInfo').textContent = [state.ext ? 'Add-on on' : 'No add-on: only YouTube links and videos on the laptop play', state.tvOut ? 'TV: ' + state.tvOut : 'No second screen', state.full ? 'Full screen' : 'In a window'].join(' \u00b7 ');
+    $('lapInfo').textContent = [state.ext ? 'Add-on on' : 'No add-on: only YouTube links and videos on the laptop play', state.tvOut ? 'TV: ' + state.tvOut : 'No second screen', state.full ? 'Full screen' : 'In a window', state.batt ? 'Battery ' + state.batt.p + '%' + (state.batt.on ? ', charging' : ', not plugged in') : ''].filter(Boolean).join(' \u00b7 ');
     if (document.activeElement !== $('lapName')) once('name', state.label || '', function () { $('lapName').value = state.label || ''; });
     var set = state.set || {};
     each('[data-set]', function (b) { var v = !!set[b.getAttribute('data-set')]; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
@@ -597,7 +616,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       });
     });
   }
-  $('awayUrl').textContent = location.host + '/tv/home/'; $('awayUrl').href = '/tv/home/';
+  $('awayUrl').textContent = $('lapUrl').textContent = location.host + '/tv/home/'; $('awayUrl').href = '/tv/home/';
   each('[data-pad]', function (b) { b.onclick = function () { buzz(8); try { localStorage.setItem('gh.pad.' + surface(), b.getAttribute('data-pad')); } catch (e) { /* only for now then */ } paintPad(); }; });
 
   // what is playing
