@@ -371,7 +371,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   var uid = '', state = null, unsub = null, unsubOld = null;
   // Several TVs per account (tv-routes.ts): each is users/{uid}/tvs/{tvId} with its commands under it.
   // A TV still on the old single-TV link shows up as 'main' (users/{uid}/tvState/main, tvCmds).
-  var tvs = {}, oldTv = null, cur = '';
+  var tvs = {}, oldTv = null, cur = '', settled = false, hidAt = 0; // settled: one was on, or you picked
   try { cur = localStorage.getItem('gh.tv') || ''; } catch (e) { cur = ''; }
 
   function buzz(ms) { if (navigator.vibrate) navigator.vibrate(ms || 12); }
@@ -418,6 +418,10 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       // nothing chosen yet: the one heard from most recently
       cur = list.slice().sort(function (a, b) { return seenOf(b.data) - seenOf(a.data); })[0].id;
     }
+    if (!settled) { // left on a TV that is off now (you are somewhere else): show the one that is on, without forgetting your choice
+      var awake = list.filter(function (x) { return Date.now() - seenOf(x.data) < 3 * 60000; }).sort(function (a, b) { return seenOf(b.data) - seenOf(a.data); });
+      if (awake.length) { settled = true; if (!awake.some(function (x) { return x.id === cur; })) cur = awake[0].id; }
+    }
     var prev = state;
     state = Object.assign({}, list.filter(function (x) { return x.id === cur; })[0].data, linkFor === cur ? near : null);
     var sv = seenOf(state);
@@ -432,7 +436,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
       var b = document.createElement('button');
       b.textContent = x.data.label && x.data.label !== 'Glass Home' ? x.data.label : (x.id === 'main' ? 'TV' : 'TV ' + x.id.slice(0, 4));
       b.className = x.id === cur ? 'on' : '';
-      b.onclick = function () { cur = x.id; try { localStorage.setItem('gh.tv', cur); } catch (e) { /* only a convenience */ } pickTv(); render(); };
+      b.onclick = function () { settled = true; cur = x.id; try { localStorage.setItem('gh.tv', cur); } catch (e) { /* only a convenience */ } pickTv(); render(); };
       bar.appendChild(b);
     });
   }
@@ -469,7 +473,11 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
     var seen = state && state.seen && state.seen.toMillis ? state.seen.toMillis() : 0;
     return (heardAt && Date.now() - heardAt < 3 * 60000) || (seen && Date.now() - seen < 3 * 60000);
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && state) render(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hidAt = Date.now(); return; }
+    if (hidAt && Date.now() - hidAt > 10 * 60000) settled = false; // back after a while, maybe somewhere else
+    if (state) { pickTv(); render(); }
+  });
   arrive();
   function render() {
     if (!state) { show('pair'); $('statusText').textContent = 'Not paired'; $('status').classList.remove('on'); return; }
@@ -531,7 +539,11 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   function slider(el, v) { el.value = v; el.style.setProperty('--p', (100 * (v - el.min) / ((el.max - el.min) || 1)) + '%'); }
   function direct() { return !!(link && link.up()); }
   /** Runs f at most every ms, and always once more with the last value. */
-  function calm(f, near_, far) { var t = 0, args = null; return function () { args = arguments; if (t) return; f.apply(null, args); args = null; t = setTimeout(function () { t = 0; if (args) { var a = args; args = null; f.apply(null, a); } }, direct() ? near_ : far); }; }
+  function calm(f, near_, far) {
+    var t = 0, args = null, run = function () { args = arguments; if (t) return; f.apply(null, args); args = null; t = setTimeout(function () { t = 0; if (args) { var a = args; args = null; f.apply(null, a); } }, direct() ? near_ : far); };
+    run.stop = function () { clearTimeout(t); t = 0; args = null; };
+    return run;
+  }
   var PLAY = '<svg class="f" style="width:28px;height:28px" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>', PAUSE = '<svg class="f" style="width:28px;height:28px" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>';
   var YT = /^(org\.smarttube\.stable|youtube\.video)$/; // YouTube, however it was opened
   var seeking = false, volHeld = 0, shown = {};
@@ -648,6 +660,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   function enter() {
     var box = $('kbI'), v = box.value.slice(0, 500), f = state && state.field;
     if (!v && !(f && f.on)) return;
+    sendText.stop(); // letters still waiting would land after Enter, in the next page's box
     if (state && state.front === 'watch' && YT.test(state.appId) && !(f && f.on)) cmd({ t: 'search', app: 'youtube', q: v });
     else cmd({ t: 'text', v: v, enter: 1 });
     box.value = ''; box.blur();
